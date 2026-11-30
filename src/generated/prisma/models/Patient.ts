@@ -49,6 +49,9 @@ export type PatientMinAggregateOutputType = {
   section: string | null
   contactNumber: string | null
   address: string | null
+  program: string | null
+  isArchived: boolean | null
+  archivedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -66,6 +69,9 @@ export type PatientMaxAggregateOutputType = {
   section: string | null
   contactNumber: string | null
   address: string | null
+  program: string | null
+  isArchived: boolean | null
+  archivedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -83,6 +89,9 @@ export type PatientCountAggregateOutputType = {
   section: number
   contactNumber: number
   address: number
+  program: number
+  isArchived: number
+  archivedAt: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -112,6 +121,9 @@ export type PatientMinAggregateInputType = {
   section?: true
   contactNumber?: true
   address?: true
+  program?: true
+  isArchived?: true
+  archivedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -129,6 +141,9 @@ export type PatientMaxAggregateInputType = {
   section?: true
   contactNumber?: true
   address?: true
+  program?: true
+  isArchived?: true
+  archivedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -146,6 +161,9 @@ export type PatientCountAggregateInputType = {
   section?: true
   contactNumber?: true
   address?: true
+  program?: true
+  isArchived?: true
+  archivedAt?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -250,6 +268,9 @@ export type PatientGroupByOutputType = {
   section: string | null
   contactNumber: string | null
   address: string | null
+  program: string | null
+  isArchived: boolean
+  archivedAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: PatientCountAggregateOutputType | null
@@ -290,6 +311,9 @@ export type PatientWhereInput = {
   section?: Prisma.StringNullableFilter<"Patient"> | string | null
   contactNumber?: Prisma.StringNullableFilter<"Patient"> | string | null
   address?: Prisma.StringNullableFilter<"Patient"> | string | null
+  program?: Prisma.StringNullableFilter<"Patient"> | string | null
+  isArchived?: Prisma.BoolFilter<"Patient"> | boolean
+  archivedAt?: Prisma.DateTimeNullableFilter<"Patient"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Patient"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Patient"> | Date | string
   clinicRecords?: Prisma.ClinicRecordListRelationFilter
@@ -310,6 +334,9 @@ export type PatientOrderByWithRelationInput = {
   section?: Prisma.SortOrderInput | Prisma.SortOrder
   contactNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   address?: Prisma.SortOrderInput | Prisma.SortOrder
+  program?: Prisma.SortOrderInput | Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   clinicRecords?: Prisma.ClinicRecordOrderByRelationAggregateInput
@@ -333,6 +360,9 @@ export type PatientWhereUniqueInput = Prisma.AtLeast<{
   section?: Prisma.StringNullableFilter<"Patient"> | string | null
   contactNumber?: Prisma.StringNullableFilter<"Patient"> | string | null
   address?: Prisma.StringNullableFilter<"Patient"> | string | null
+  program?: Prisma.StringNullableFilter<"Patient"> | string | null
+  isArchived?: Prisma.BoolFilter<"Patient"> | boolean
+  archivedAt?: Prisma.DateTimeNullableFilter<"Patient"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Patient"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Patient"> | Date | string
   clinicRecords?: Prisma.ClinicRecordListRelationFilter
@@ -353,6 +383,9 @@ export type PatientOrderByWithAggregationInput = {
   section?: Prisma.SortOrderInput | Prisma.SortOrder
   contactNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   address?: Prisma.SortOrderInput | Prisma.SortOrder
+  program?: Prisma.SortOrderInput | Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.PatientCountOrderByAggregateInput
@@ -378,6 +411,9 @@ export type PatientScalarWhereWithAggregatesInput = {
   section?: Prisma.StringNullableWithAggregatesFilter<"Patient"> | string | null
   contactNumber?: Prisma.StringNullableWithAggregatesFilter<"Patient"> | string | null
   address?: Prisma.StringNullableWithAggregatesFilter<"Patient"> | string | null
+  program?: Prisma.StringNullableWithAggregatesFilter<"Patient"> | string | null
+  isArchived?: Prisma.BoolWithAggregatesFilter<"Patient"> | boolean
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Patient"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Patient"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Patient"> | Date | string
 }
@@ -394,6 +430,9 @@ export type PatientCreateInput = {
   section?: string | null
   contactNumber?: string | null
   address?: string | null
+  program?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   clinicRecords?: Prisma.ClinicRecordCreateNestedManyWithoutPatientInput
@@ -414,6 +453,9 @@ export type PatientUncheckedCreateInput = {
   section?: string | null
   contactNumber?: string | null
   address?: string | null
+  program?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   clinicRecords?: Prisma.ClinicRecordUncheckedCreateNestedManyWithoutPatientInput
@@ -433,6 +475,9 @@ export type PatientUpdateInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   clinicRecords?: Prisma.ClinicRecordUpdateManyWithoutPatientNestedInput
@@ -453,6 +498,9 @@ export type PatientUncheckedUpdateInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   clinicRecords?: Prisma.ClinicRecordUncheckedUpdateManyWithoutPatientNestedInput
@@ -473,6 +521,9 @@ export type PatientCreateManyInput = {
   section?: string | null
   contactNumber?: string | null
   address?: string | null
+  program?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -489,6 +540,9 @@ export type PatientUpdateManyMutationInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -506,6 +560,9 @@ export type PatientUncheckedUpdateManyInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -523,6 +580,9 @@ export type PatientCountOrderByAggregateInput = {
   section?: Prisma.SortOrder
   contactNumber?: Prisma.SortOrder
   address?: Prisma.SortOrder
+  program?: Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -545,6 +605,9 @@ export type PatientMaxOrderByAggregateInput = {
   section?: Prisma.SortOrder
   contactNumber?: Prisma.SortOrder
   address?: Prisma.SortOrder
+  program?: Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -562,6 +625,9 @@ export type PatientMinOrderByAggregateInput = {
   section?: Prisma.SortOrder
   contactNumber?: Prisma.SortOrder
   address?: Prisma.SortOrder
+  program?: Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -576,16 +642,13 @@ export type PatientScalarRelationFilter = {
   isNot?: Prisma.PatientWhereInput
 }
 
-export type NullableIntFieldUpdateOperationsInput = {
-  set?: number | null
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
+export type PatientNullableScalarRelationFilter = {
+  is?: Prisma.PatientWhereInput | null
+  isNot?: Prisma.PatientWhereInput | null
 }
 
-export type IntFieldUpdateOperationsInput = {
-  set?: number
+export type NullableIntFieldUpdateOperationsInput = {
+  set?: number | null
   increment?: number
   decrement?: number
   multiply?: number
@@ -612,10 +675,12 @@ export type PatientCreateNestedOneWithoutVisitationLogsInput = {
   connect?: Prisma.PatientWhereUniqueInput
 }
 
-export type PatientUpdateOneRequiredWithoutVisitationLogsNestedInput = {
+export type PatientUpdateOneWithoutVisitationLogsNestedInput = {
   create?: Prisma.XOR<Prisma.PatientCreateWithoutVisitationLogsInput, Prisma.PatientUncheckedCreateWithoutVisitationLogsInput>
   connectOrCreate?: Prisma.PatientCreateOrConnectWithoutVisitationLogsInput
   upsert?: Prisma.PatientUpsertWithoutVisitationLogsInput
+  disconnect?: Prisma.PatientWhereInput | boolean
+  delete?: Prisma.PatientWhereInput | boolean
   connect?: Prisma.PatientWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.PatientUpdateToOneWithWhereWithoutVisitationLogsInput, Prisma.PatientUpdateWithoutVisitationLogsInput>, Prisma.PatientUncheckedUpdateWithoutVisitationLogsInput>
 }
@@ -626,10 +691,12 @@ export type PatientCreateNestedOneWithoutDocumentsInput = {
   connect?: Prisma.PatientWhereUniqueInput
 }
 
-export type PatientUpdateOneRequiredWithoutDocumentsNestedInput = {
+export type PatientUpdateOneWithoutDocumentsNestedInput = {
   create?: Prisma.XOR<Prisma.PatientCreateWithoutDocumentsInput, Prisma.PatientUncheckedCreateWithoutDocumentsInput>
   connectOrCreate?: Prisma.PatientCreateOrConnectWithoutDocumentsInput
   upsert?: Prisma.PatientUpsertWithoutDocumentsInput
+  disconnect?: Prisma.PatientWhereInput | boolean
+  delete?: Prisma.PatientWhereInput | boolean
   connect?: Prisma.PatientWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.PatientUpdateToOneWithWhereWithoutDocumentsInput, Prisma.PatientUpdateWithoutDocumentsInput>, Prisma.PatientUncheckedUpdateWithoutDocumentsInput>
 }
@@ -646,6 +713,9 @@ export type PatientCreateWithoutClinicRecordsInput = {
   section?: string | null
   contactNumber?: string | null
   address?: string | null
+  program?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   documents?: Prisma.DocumentCreateNestedManyWithoutPatientInput
@@ -665,6 +735,9 @@ export type PatientUncheckedCreateWithoutClinicRecordsInput = {
   section?: string | null
   contactNumber?: string | null
   address?: string | null
+  program?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutPatientInput
@@ -699,6 +772,9 @@ export type PatientUpdateWithoutClinicRecordsInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   documents?: Prisma.DocumentUpdateManyWithoutPatientNestedInput
@@ -718,6 +794,9 @@ export type PatientUncheckedUpdateWithoutClinicRecordsInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutPatientNestedInput
@@ -736,6 +815,9 @@ export type PatientCreateWithoutVisitationLogsInput = {
   section?: string | null
   contactNumber?: string | null
   address?: string | null
+  program?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   clinicRecords?: Prisma.ClinicRecordCreateNestedManyWithoutPatientInput
@@ -755,6 +837,9 @@ export type PatientUncheckedCreateWithoutVisitationLogsInput = {
   section?: string | null
   contactNumber?: string | null
   address?: string | null
+  program?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   clinicRecords?: Prisma.ClinicRecordUncheckedCreateNestedManyWithoutPatientInput
@@ -789,6 +874,9 @@ export type PatientUpdateWithoutVisitationLogsInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   clinicRecords?: Prisma.ClinicRecordUpdateManyWithoutPatientNestedInput
@@ -808,6 +896,9 @@ export type PatientUncheckedUpdateWithoutVisitationLogsInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   clinicRecords?: Prisma.ClinicRecordUncheckedUpdateManyWithoutPatientNestedInput
@@ -826,6 +917,9 @@ export type PatientCreateWithoutDocumentsInput = {
   section?: string | null
   contactNumber?: string | null
   address?: string | null
+  program?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   clinicRecords?: Prisma.ClinicRecordCreateNestedManyWithoutPatientInput
@@ -845,6 +939,9 @@ export type PatientUncheckedCreateWithoutDocumentsInput = {
   section?: string | null
   contactNumber?: string | null
   address?: string | null
+  program?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   clinicRecords?: Prisma.ClinicRecordUncheckedCreateNestedManyWithoutPatientInput
@@ -879,6 +976,9 @@ export type PatientUpdateWithoutDocumentsInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   clinicRecords?: Prisma.ClinicRecordUpdateManyWithoutPatientNestedInput
@@ -898,6 +998,9 @@ export type PatientUncheckedUpdateWithoutDocumentsInput = {
   section?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  program?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   clinicRecords?: Prisma.ClinicRecordUncheckedUpdateManyWithoutPatientNestedInput
@@ -966,6 +1069,9 @@ export type PatientSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   section?: boolean
   contactNumber?: boolean
   address?: boolean
+  program?: boolean
+  isArchived?: boolean
+  archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   clinicRecords?: boolean | Prisma.Patient$clinicRecordsArgs<ExtArgs>
@@ -987,6 +1093,9 @@ export type PatientSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   section?: boolean
   contactNumber?: boolean
   address?: boolean
+  program?: boolean
+  isArchived?: boolean
+  archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["patient"]>
@@ -1004,6 +1113,9 @@ export type PatientSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   section?: boolean
   contactNumber?: boolean
   address?: boolean
+  program?: boolean
+  isArchived?: boolean
+  archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["patient"]>
@@ -1021,11 +1133,14 @@ export type PatientSelectScalar = {
   section?: boolean
   contactNumber?: boolean
   address?: boolean
+  program?: boolean
+  isArchived?: boolean
+  archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type PatientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "studentId" | "firstName" | "middleName" | "lastName" | "dateOfBirth" | "age" | "sex" | "grade" | "section" | "contactNumber" | "address" | "createdAt" | "updatedAt", ExtArgs["result"]["patient"]>
+export type PatientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "studentId" | "firstName" | "middleName" | "lastName" | "dateOfBirth" | "age" | "sex" | "grade" | "section" | "contactNumber" | "address" | "program" | "isArchived" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["patient"]>
 export type PatientInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   clinicRecords?: boolean | Prisma.Patient$clinicRecordsArgs<ExtArgs>
   documents?: boolean | Prisma.Patient$documentsArgs<ExtArgs>
@@ -1055,6 +1170,9 @@ export type $PatientPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     section: string | null
     contactNumber: string | null
     address: string | null
+    program: string | null
+    isArchived: boolean
+    archivedAt: Date | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["patient"]>
@@ -1495,6 +1613,9 @@ export interface PatientFieldRefs {
   readonly section: Prisma.FieldRef<"Patient", 'String'>
   readonly contactNumber: Prisma.FieldRef<"Patient", 'String'>
   readonly address: Prisma.FieldRef<"Patient", 'String'>
+  readonly program: Prisma.FieldRef<"Patient", 'String'>
+  readonly isArchived: Prisma.FieldRef<"Patient", 'Boolean'>
+  readonly archivedAt: Prisma.FieldRef<"Patient", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Patient", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Patient", 'DateTime'>
 }

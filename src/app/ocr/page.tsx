@@ -20,7 +20,12 @@ import {
 
 import {
   suggestCorrection,
+  analyzeCorrection,
 } from "@/lib/correction";
+
+import {
+  CMDI_DICTIONARY,
+} from "@/lib/cmdi-dictionary";
 
 // --------------------------------------------------
 // TYPES
@@ -58,6 +63,814 @@ type DocumentUploadResponse = {
   filePath: string | null;
   documentType: string | null;
 };
+
+type StructuredValue =
+  | string
+  | number
+  | boolean
+  | null
+  | StructuredValue[]
+  | { [key: string]: StructuredValue };
+
+type StructuredRecord = {
+  part_1: {
+    [key: string]: StructuredValue;
+  };
+  part_2: {
+    [key: string]: StructuredValue;
+  };
+};
+
+type UnmappedOCRItem = {
+  text: string;
+  confidence: number;
+  status: string;
+  flagged?: boolean;
+  words?: string[];
+  bounding_box?: number[] | null;
+  polygon?: number[][] | null;
+};
+
+
+// --------------------------------------------------
+// STRUCTURED RECORD DISPLAY COMPONENTS
+// --------------------------------------------------
+
+function formatFieldLabel(value: string) {
+  return value
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function RecordField({
+  label,
+  value,
+}: {
+  label: string;
+  value: StructuredValue;
+}) {
+  const displayValue =
+    value === null || value === ""
+      ? "—"
+      : typeof value === "boolean"
+        ? value
+          ? "Yes"
+          : "No"
+        : String(value);
+
+  return (
+    <div className="min-w-0 border-b border-gray-200 px-3 py-2">
+      <p className="text-xs font-medium text-gray-500">
+        {label}
+      </p>
+      <p className="mt-1 break-words text-sm text-gray-900">
+        {displayValue}
+      </p>
+    </div>
+  );
+}
+
+function RecordGrid({
+  fields,
+  data,
+  columns = 2,
+}: {
+  fields: string[];
+  data: { [key: string]: StructuredValue };
+  columns?: 1 | 2 | 3 | 4;
+}) {
+  const columnClass = {
+    1: "grid-cols-1",
+    2: "grid-cols-1 sm:grid-cols-2",
+    3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+    4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  }[columns];
+
+  return (
+    <div className={`grid ${columnClass} gap-x-4 px-2`}>
+      {fields.map((field) => (
+        <RecordField
+          key={field}
+          label={formatFieldLabel(field)}
+          value={data[field] ?? null}
+        />
+      ))}
+    </div>
+  );
+}
+
+// --------------------------------------------------
+// EDITABLE STRUCTURED RECORD COMPONENTS (LAYER 2)
+// --------------------------------------------------
+
+
+function EditableRecordGrid({
+  fields,
+  data,
+  path,
+  onChange,
+  fieldConfidence,
+  columns = 2,
+}: {
+  fields: string[];
+  data: { [key: string]: StructuredValue };
+  path: string[];
+  onChange: (
+    path: string[],
+    value: StructuredValue
+  ) => void;
+  fieldConfidence: Record<string, number | null>;
+  columns?: 1 | 2 | 3 | 4;
+}) {
+  const columnClass = {
+    1: "grid-cols-1",
+    2: "grid-cols-1 sm:grid-cols-2",
+    3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+    4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  }[columns];
+
+  return (
+    <div className={`grid ${columnClass} gap-x-4 px-2`}>
+      {fields.map((field) => (
+        <EditableRecordField
+          key={field}
+          label={formatFieldLabel(field)}
+          value={data[field] ?? null}
+          path={[...path, field]}
+          onChange={onChange}
+          confidence={fieldConfidence[[...path, field].join(".")]}
+        />
+      ))}
+    </div>
+  );
+}
+
+
+
+function EditableRecordField({
+  label,
+  value,
+  path,
+  onChange,
+  confidence,
+}: {
+  label: string;
+  value: StructuredValue;
+  path: string[];
+  onChange: (
+    path: string[],
+    value: StructuredValue
+  ) => void;
+  confidence?: number | null;
+}) {
+  const inputValue =
+    value === null || value === undefined
+      ? ""
+      : typeof value === "boolean"
+        ? value ? "Yes" : "No"
+        : String(value);
+
+  const isTextField =
+    typeof value === "string" &&
+    value.trim().length > 0;
+
+  const hasConfidence =
+    confidence !== null &&
+    confidence !== undefined;
+
+  const highConfidence =
+    isTextField &&
+    hasConfidence &&
+    confidence >= 90;
+
+  const moderate =
+    isTextField &&
+    hasConfidence &&
+    confidence >= 70 &&
+    confidence < 90;
+
+  const needsReview =
+    isTextField &&
+    hasConfidence &&
+    confidence < 70;
+
+  const [suggestions, setSuggestions] =
+    useState<
+      {
+        original: string;
+        replacement: string;
+        index: number;
+      }[]
+    >([]);
+
+  // Analyze individual words in the field.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function generateSuggestions() {
+      setSuggestions([]);
+
+      if (
+        !isTextField ||
+        !hasConfidence ||
+        confidence >= 90
+      ) {
+        return;
+      }
+
+      const wordMatches = [
+        ...inputValue.matchAll(/[a-zA-Z]+/g),
+      ];
+
+      const results = await Promise.all(
+        wordMatches.map(async (match) => {
+          const original = match[0];
+          const index = match.index ?? 0;
+
+          const result = await analyzeCorrection(
+            original,
+            confidence,
+            CMDI_DICTIONARY
+          );
+
+          if (!result.suggestion) {
+            return null;
+          }
+
+          return {
+            original,
+            replacement: result.suggestion,
+            index,
+          };
+        })
+      );
+
+      if (!cancelled) {
+        setSuggestions(
+          results.filter(
+            (
+              item
+            ): item is {
+              original: string;
+              replacement: string;
+              index: number;
+            } => item !== null
+          )
+        );
+      }
+    }
+
+    generateSuggestions().catch((error) => {
+      console.error(
+        "Structured field correction error:",
+        error
+      );
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    inputValue,
+    confidence,
+    hasConfidence,
+    isTextField,
+  ]);
+
+  // Apply a selected suggestion to only that word.
+  function applySuggestion(
+    suggestion: {
+      original: string;
+      replacement: string;
+      index: number;
+    }
+  ) {
+    const updatedValue =
+      inputValue.slice(0, suggestion.index) +
+      suggestion.replacement +
+      inputValue.slice(
+        suggestion.index + suggestion.original.length
+      );
+
+    onChange(path, updatedValue);
+  }
+
+  return (
+    <div className="min-w-0 border-b border-gray-200 px-3 py-2">
+      <div className="flex items-center gap-2">
+        <label className="text-xs font-medium text-gray-500">
+          {label}
+        </label>
+
+        {highConfidence && (
+          <span
+            title={`High confidence: ${confidence?.toFixed(1)}%`}
+            className="inline-flex h-2.5 w-2.5 rounded-full bg-green-500"
+          />
+        )}
+
+        {moderate && (
+          <span
+            title={`Moderate confidence: ${confidence?.toFixed(1)}%`}
+            className="inline-flex h-2.5 w-2.5 rounded-full bg-yellow-400"
+          />
+        )}
+
+        {needsReview && (
+          <span
+            title={`Needs review: ${confidence?.toFixed(1)}%`}
+            className="inline-flex h-2.5 w-2.5 rounded-full bg-red-500"
+          />
+        )}
+      </div>
+
+      <input
+        type="text"
+        value={inputValue}
+        onChange={(event) =>
+          onChange(path, event.target.value)
+        }
+        className={`mt-1 w-full rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 outline-none focus:ring-2 ${
+          needsReview
+            ? "border-red-300 focus:border-red-500 focus:ring-red-100"
+            : moderate
+              ? "border-yellow-300 focus:border-yellow-500 focus:ring-yellow-100"
+              : highConfidence
+                ? "border-green-300 focus:border-green-500 focus:ring-green-100"
+                : "border-blue-200 focus:border-blue-500 focus:ring-blue-100"
+        }`}
+      />
+
+      {suggestions.length > 0 && (
+        <div className="mt-2 space-y-1">
+          <p className="text-xs font-medium text-gray-500">
+            Suggested corrections:
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            {suggestions.map((suggestion) => (
+              <button
+                key={`${suggestion.index}-${suggestion.original}`}
+                type="button"
+                onClick={() =>
+                  applySuggestion(suggestion)
+                }
+                className="rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs text-blue-700 hover:bg-blue-100"
+                title={`Replace "${suggestion.original}" with "${suggestion.replacement}"`}
+              >
+                {suggestion.original} → {suggestion.replacement}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+
+function RecordChoice({
+  label,
+  value,
+}: {
+  label: string;
+  value: StructuredValue;
+}) {
+  const selected = value !== null && value !== undefined && value !== "";
+
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-3 py-2">
+      <span className="text-sm text-gray-700">{label}</span>
+      <span
+        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs font-bold ${
+          selected
+            ? "border-green-700 bg-green-50 text-green-800"
+            : "border-gray-300 text-transparent"
+        }`}
+        aria-label={selected ? "Selected" : "Not selected"}
+      >
+        ✓
+      </span>
+    </div>
+  );
+}
+
+function YesNoTable({
+  data,
+}: {
+  data: { [key: string]: StructuredValue };
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[320px] border-collapse text-sm">
+        <thead>
+          <tr className="bg-gray-50 text-left text-xs text-gray-600">
+            <th className="border border-gray-200 px-3 py-2">Condition</th>
+            <th className="w-20 border border-gray-200 px-3 py-2 text-center">No</th>
+            <th className="w-20 border border-gray-200 px-3 py-2 text-center">Yes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(data).map(([field, answer]) => {
+            const choices =
+              answer && typeof answer === "object" && !Array.isArray(answer)
+                ? answer as { [key: string]: StructuredValue }
+                : {};
+
+            return (
+              <tr key={field}>
+                <td className="border border-gray-200 px-3 py-2 text-gray-700">
+                  {formatFieldLabel(field)}
+                </td>
+                {(["no", "yes"] as const).map((choice) => (
+                  <td
+                    key={choice}
+                    className="border border-gray-200 px-3 py-2 text-center"
+                  >
+                    {choices[choice] === (choice === "no" ? "No" : "Yes") ? (
+                      <span className="font-bold text-green-800">✓</span>
+                    ) : (
+                      <span className="text-gray-300">—</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+
+
+// --------------------------------------------------
+// EDITABLE YES/NO TABLE (LAYER 2)
+// --------------------------------------------------
+
+function EditableYesNoTable({
+  data,
+  path,
+  onChange,
+}: {
+  data: { [key: string]: StructuredValue };
+  path: string[];
+  onChange: (
+    path: string[],
+    value: StructuredValue
+  ) => void;
+}) {
+  const handleChoiceChange = (
+    field: string,
+    choice: "no" | "yes"
+  ) => {
+    const updatedChoices = {
+      ...(data[field] &&
+      typeof data[field] === "object" &&
+      !Array.isArray(data[field])
+        ? data[field] as { [key: string]: StructuredValue }
+        : {}),
+      no: choice === "no" ? "No" : "",
+      yes: choice === "yes" ? "Yes" : "",
+    };
+
+    onChange(
+      [...path, field],
+      updatedChoices
+    );
+  };
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[320px] border-collapse text-sm">
+        <thead>
+          <tr className="bg-gray-50 text-left text-xs text-gray-600">
+            <th className="border border-gray-200 px-3 py-2">
+              Condition
+            </th>
+            <th className="w-20 border border-gray-200 px-3 py-2 text-center">
+              No
+            </th>
+            <th className="w-20 border border-gray-200 px-3 py-2 text-center">
+              Yes
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {Object.entries(data).map(([field, answer]) => {
+            const choices =
+              answer &&
+              typeof answer === "object" &&
+              !Array.isArray(answer)
+                ? answer as { [key: string]: StructuredValue }
+                : {};
+
+            return (
+              <tr key={field}>
+                <td className="border border-gray-200 px-3 py-2 text-gray-700">
+                  {formatFieldLabel(field)}
+                </td>
+
+                {(["no", "yes"] as const).map((choice) => (
+                  <td
+                    key={choice}
+                    className="border border-gray-200 px-3 py-2 text-center"
+                  >
+                    <input
+                      type="radio"
+                      name={`${path.join(".")}.${field}`}
+                      checked={
+                        choices[choice] ===
+                        (choice === "no" ? "No" : "Yes")
+                      }
+                      onChange={() =>
+                        handleChoiceChange(field, choice)
+                      }
+                      className="h-4 w-4 accent-blue-600"
+                    />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+
+function RecordOptions({
+  title,
+  options,
+}: {
+  title: string;
+  options: { label: string; value: StructuredValue }[];
+}) {
+  return (
+    <div className="border-b border-gray-200 px-3 py-3">
+      <p className="mb-2 text-sm font-semibold text-gray-800">
+        {title}
+      </p>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {options.map((option) => {
+          const selected =
+            option.value === option.label ||
+            (typeof option.value === "string" &&
+              option.value.toLowerCase() === option.label.toLowerCase());
+
+          return (
+            <div
+              key={option.label}
+              className="flex items-center gap-2 text-sm"
+            >
+              <span
+                className={`flex h-4 w-4 items-center justify-center rounded border text-xs ${
+                  selected
+                    ? "border-green-700 bg-green-50 font-bold text-green-800"
+                    : "border-gray-300 text-transparent"
+                }`}
+              >
+                ✓
+              </span>
+
+              <span className="text-gray-700">{option.label}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// --------------------------------------------------
+// EDITABLE RECORD OPTIONS (LAYER 2)
+// --------------------------------------------------
+
+function EditableRecordOptions({
+  title,
+  options,
+  path,
+  onChange,
+}: {
+  title: string;
+  options: { label: string; value: StructuredValue }[];
+  path: string[];
+  onChange: (
+    path: string[],
+    value: StructuredValue
+  ) => void;
+}) {
+  return (
+    <div className="border-b border-gray-200 px-3 py-3">
+      <p className="mb-2 text-sm font-semibold text-gray-800">
+        {title}
+      </p>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {options.map((option) => {
+          const selected =
+            option.value === option.label ||
+            (typeof option.value === "string" &&
+              option.value.toLowerCase() ===
+                option.label.toLowerCase());
+
+          return (
+            <label
+              key={option.label}
+              className="flex items-center gap-2 text-sm"
+            >
+              <input
+                type="checkbox"
+                checked={selected}
+                onChange={(event) =>
+                  onChange(
+                    [...path, option.label],
+                    event.target.checked
+                      ? option.label
+                      : ""
+                  )
+                }
+                className="h-4 w-4 accent-blue-600"
+              />
+
+              <span className="text-gray-700">
+                {option.label}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function PhysicalExaminationTable({
+  data,
+}: {
+  data: { [key: string]: StructuredValue };
+}) {
+  const columns = ["column_1", "column_2", "column_3", "column_4"];
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[600px] border-collapse text-sm">
+        <thead>
+          <tr className="bg-gray-50 text-xs text-gray-600">
+            <th className="border border-gray-200 px-3 py-2 text-left">
+              Examination
+            </th>
+            {columns.map((column, index) => (
+              <th key={column} className="border border-gray-200 px-3 py-2">
+                Column {index + 1}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(data).map(([field, values]) => {
+            const row =
+              values && typeof values === "object" && !Array.isArray(values)
+                ? values as { [key: string]: StructuredValue }
+                : {};
+
+            return (
+              <tr key={field}>
+                <td className="border border-gray-200 px-3 py-2 font-medium text-gray-700">
+                  {formatFieldLabel(field)}
+                </td>
+                {columns.map((column) => (
+                  <td key={column} className="border border-gray-200 px-3 py-2 text-gray-800">
+                    {row[column] == null || row[column] === ""
+                      ? "—"
+                      : String(row[column])}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+
+
+// --------------------------------------------------
+// EDITABLE PHYSICAL EXAMINATION TABLE (LAYER 2)
+// --------------------------------------------------
+
+function EditablePhysicalExaminationTable({
+  data,
+  path,
+  onChange,
+}: {
+  data: { [key: string]: StructuredValue };
+  path: string[];
+  onChange: (
+    path: string[],
+    value: StructuredValue
+  ) => void;
+}) {
+  const columns = [
+    "column_1",
+    "column_2",
+    "column_3",
+    "column_4",
+  ];
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[600px] border-collapse text-sm">
+        <thead>
+          <tr className="bg-gray-50 text-xs text-gray-600">
+            <th className="border border-gray-200 px-3 py-2 text-left">
+              Examination
+            </th>
+
+            {columns.map((column, index) => (
+              <th
+                key={column}
+                className="border border-gray-200 px-3 py-2"
+              >
+                Column {index + 1}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {Object.entries(data).map(([field, values]) => {
+            const row =
+              values &&
+              typeof values === "object" &&
+              !Array.isArray(values)
+                ? values as { [key: string]: StructuredValue }
+                : {};
+
+            return (
+              <tr key={field}>
+                <td className="border border-gray-200 px-3 py-2 font-medium text-gray-700">
+                  {formatFieldLabel(field)}
+                </td>
+
+                {columns.map((column) => (
+                  <td
+                    key={column}
+                    className="border border-gray-200 px-2 py-2"
+                  >
+                    <input
+                      type="text"
+                      value={
+                        row[column] == null
+                          ? ""
+                          : String(row[column])
+                      }
+                      onChange={(event) =>
+                        onChange(
+                          [...path, field, column],
+                          event.target.value
+                        )
+                      }
+                      className="w-full min-w-20 rounded border border-blue-200 px-2 py-1.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function RecordSection({
+  number,
+  title,
+  children,
+}: {
+  number: number;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-lg border border-gray-300 bg-white">
+      <div className="border-b border-gray-300 bg-gray-50 px-4 py-3">
+        <h3 className="text-sm font-bold text-gray-800">
+          {number}. {title}
+        </h3>
+      </div>
+
+      {children}
+    </section>
+  );
+}
 
 // --------------------------------------------------
 // CONFIDENCE THRESHOLDS
@@ -130,6 +943,29 @@ export default function OCRPage() {
 
   const [words, setWords] =
     useState<OCRWord[]>([]);
+  
+
+// --------------------------------------------------
+// CMDI HEALTH RECORD
+// --------------------------------------------------
+
+const [isCmdiHealthRecord, setIsCmdiHealthRecord] =
+  useState(false);
+
+const [structuredRecord, setStructuredRecord] =
+  useState<StructuredRecord | null>(null);
+
+const [editableStructuredRecord, setEditableStructuredRecord] =
+  useState<StructuredRecord | null>(null);
+
+const [reviewedStructuredRecord, setReviewedStructuredRecord] =
+  useState<StructuredRecord | null>(null);
+
+const [fieldConfidence, setFieldConfidence] = 
+  useState<Record<string, number | null>>({});
+
+const [unmappedOCRText, setUnmappedOCRText] =
+  useState<UnmappedOCRItem[]>([]);
 
   // --------------------------------------------------
   // PROCESSING
@@ -193,6 +1029,51 @@ export default function OCRPage() {
   ] = useState<
     Record<string, string>
   >({});
+
+  // --------------------------------------------------
+  // UPDATE EDITABLE STRUCTURED RECORD
+  // --------------------------------------------------
+
+  function updateEditableStructuredValue(
+    path: string[],
+    value: StructuredValue
+  ) {
+    setEditableStructuredRecord((previous) => {
+      if (!previous || path.length < 2) {
+        return previous;
+      }
+
+      if (path[0] !== "part_1" && path[0] !== "part_2") {
+        return previous;
+      }
+
+      const updated = JSON.parse(
+        JSON.stringify(previous)
+      ) as StructuredRecord;
+
+      let target: { [key: string]: StructuredValue } =
+        updated[path[0]];
+
+      for (const key of path.slice(1, -1)) {
+        const nested = target[key];
+
+        if (
+          nested === null ||
+          typeof nested !== "object" ||
+          Array.isArray(nested)
+        ) {
+          return previous;
+        }
+
+        target = nested as { [key: string]: StructuredValue };
+      }
+
+      target[path[path.length - 1]] = value;
+
+      return updated;
+    });
+  }
+
 
   // --------------------------------------------------
   // CLEANUP PREVIEW
@@ -380,6 +1261,12 @@ export default function OCRPage() {
 
     setConfidence(null);
     setWords([]);
+    setIsCmdiHealthRecord(false);
+    setStructuredRecord(null);
+    setEditableStructuredRecord(null);
+    setReviewedStructuredRecord(null);
+    setFieldConfidence({});
+    setUnmappedOCRText([]);
 
     setProgress(0);
     setStatus("idle");
@@ -709,6 +1596,36 @@ async function processImage() {
       "PaddleOCR returned an invalid response."
     );
   }
+
+  console.log("CMDI RESPONSE CHECK:", {
+    is_cmdi_health_record: data.is_cmdi_health_record,
+    has_structured_record: !!data.structured_record,
+    structured_record: data.structured_record,
+  });
+
+  // Capture CMDI Health Record data
+  setIsCmdiHealthRecord(data.is_cmdi_health_record === true);
+
+  setStructuredRecord(
+    data.structured_record ?? null
+  );
+
+  setEditableStructuredRecord(
+    data.is_cmdi_health_record === true &&
+      data.structured_record
+      ? JSON.parse(JSON.stringify(data.structured_record))
+      : null
+  );
+
+  setFieldConfidence(
+    data.field_confidence ?? {}
+  );
+
+  setUnmappedOCRText(
+    Array.isArray(data.unmapped_ocr_text)
+      ? data.unmapped_ocr_text
+      : []
+  );
 
   const paddleResults = data.results as Array<{
     text: string;
@@ -1049,6 +1966,11 @@ async function processImage() {
 
       setConfidence(null);
       setWords([]);
+      setIsCmdiHealthRecord(false);
+      setStructuredRecord(null);
+      setEditableStructuredRecord(null);
+      setReviewedStructuredRecord(null);
+      setUnmappedOCRText([]);
 
       setCorrectionDecisions({});
       setCorrectionSuggestions({});
@@ -1152,10 +2074,11 @@ async function processImage() {
 
         try {
           const suggestion =
-            await suggestCorrection(
-              word.text,
-              word.confidence
-            );
+          await suggestCorrection(
+            word.text,
+            word.confidence,
+            CMDI_DICTIONARY
+          );
 
           if (suggestion) {
             suggestions[
@@ -2108,6 +3031,695 @@ async function processImage() {
                   </div>
 
                   <div className="space-y-3 p-3">
+
+                    {isCmdiHealthRecord && editableStructuredRecord ? (
+                      <div className="space-y-4">
+                        {/* SECTION 1 — STUDENT AND FAMILY INFORMATION */}
+                        <RecordSection number={1} title="Student and Family Information">
+                          <div className="space-y-4 p-3">
+                            <EditableRecordGrid
+                              fields={[
+                                "shs_grade_level",
+                                "section",
+                                "college_course",
+                                "level_and_block",
+                                "student_name",
+                                "civil_status",
+                                "gender",
+                                "preferred_gender",
+                                "student_address",
+                                "student_contact_number",
+                                "age",
+                                "birthday",
+                                "birthplace",
+                                "nationality",
+                                "religion",
+                              ]}
+                              data={editableStructuredRecord.part_1}
+                              path={["part_1"]}
+                              onChange={updateEditableStructuredValue}
+                              fieldConfidence={fieldConfidence}
+                              columns={2}
+                            />
+
+                            <div>
+                              <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                Spouse Information
+                              </h4>
+                              <EditableRecordGrid
+                                fields={[
+                                  "spouse_name_if_married",
+                                  "spouse_contact_number",
+                                  "spouse_address",
+                                  "spouse_occupation",
+                                ]}
+                                data={editableStructuredRecord.part_1}
+                                path={["part_1"]}
+                                onChange={updateEditableStructuredValue}
+                                fieldConfidence={fieldConfidence}
+                                columns={2}
+                              />
+                            </div>
+
+                            <div>
+                              <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                Mother / Guardian Information
+                              </h4>
+                              <EditableRecordGrid
+                                fields={[
+                                  "mother_guardian_name",
+                                  "mother_guardian_contact_number",
+                                  "mother_guardian_address",
+                                  "mother_guardian_occupation",
+                                ]}
+                                data={editableStructuredRecord.part_1}
+                                path={["part_1"]}
+                                onChange={updateEditableStructuredValue}
+                                fieldConfidence={fieldConfidence}
+                                columns={2}
+                              />
+                            </div>
+
+                            <div>
+                              <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                Father Information
+                              </h4>
+                              <EditableRecordGrid
+                                fields={[
+                                  "father_name",
+                                  "father_contact_number",
+                                  "father_address",
+                                  "father_occupation",
+                                ]}
+                                data={editableStructuredRecord.part_1}
+                                path={["part_1"]}
+                                onChange={updateEditableStructuredValue}
+                                fieldConfidence={fieldConfidence}
+                                columns={2}
+                              />
+                            </div>
+                          </div>
+                        </RecordSection>
+
+                        {/* SECTION 2 — MEDICAL HISTORY */}
+                        <RecordSection number={2} title="Medical History">
+                          <div className="p-3">
+                            <EditableYesNoTable
+                              data={
+                                editableStructuredRecord.part_1.medical_history as {
+                                  [key: string]: StructuredValue;
+                                }
+                              }
+                              path={["part_1", "medical_history"]}
+                              onChange={updateEditableStructuredValue}
+                            />
+                          </div>
+                        </RecordSection>
+
+                        {/* SECTION 3 — FAMILY HISTORY */}
+                        <RecordSection number={3} title="Family History">
+                          <div className="p-3">
+                            <EditableYesNoTable
+                              data={
+                                editableStructuredRecord.part_1.family_history as {
+                                  [key: string]: StructuredValue;
+                                }
+                              }
+                              path={["part_1", "family_history"]}
+                              onChange={updateEditableStructuredValue}
+                            />
+                          </div>
+                        </RecordSection>
+
+                        {/* SECTION 4 — STUDENT EXPERIENCES */}
+                        <RecordSection number={4} title="Student Experiences">
+                          {editableStructuredRecord.part_1.student_experiences &&
+                          typeof editableStructuredRecord.part_1.student_experiences === "object" &&
+                          !Array.isArray(editableStructuredRecord.part_1.student_experiences) ? (
+                            <div className="space-y-4 p-3">
+                              <div>
+                                <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                  Hospitalization
+                                </h4>
+                                <EditableRecordGrid
+                                  fields={["no", "yes", "reason"]}
+                                  data={
+                                    editableStructuredRecord.part_1.student_experiences
+                                      .hospitalization as { [key: string]: StructuredValue }
+                                  }
+                                  path={[
+                                    "part_1",
+                                    "student_experiences",
+                                    "hospitalization",
+                                  ]}
+                                  onChange={updateEditableStructuredValue}
+                                  fieldConfidence={fieldConfidence}
+                                  columns={2}
+                                />
+                              </div>
+
+                              <div>
+                                <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                  Surgery / Operation
+                                </h4>
+                                <EditableRecordGrid
+                                  fields={["no", "yes", "reason"]}
+                                  data={
+                                    editableStructuredRecord.part_1.student_experiences
+                                      .surgery_operation as { [key: string]: StructuredValue }
+                                  }
+                                  path={[
+                                    "part_1",
+                                    "student_experiences",
+                                    "surgery_operation",
+                                  ]}
+                                  onChange={updateEditableStructuredValue}
+                                  fieldConfidence={fieldConfidence}
+                                  columns={2}
+                                />
+                              </div>
+
+                              <div>
+                                <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                  Special Medication
+                                </h4>
+                                <EditableRecordGrid
+                                  fields={["no", "yes", "what_drugs"]}
+                                  data={
+                                    editableStructuredRecord.part_1.student_experiences
+                                      .special_medication as { [key: string]: StructuredValue }
+                                  }
+                                  path={[
+                                    "part_1",
+                                    "student_experiences",
+                                    "special_medication",
+                                  ]}
+                                  onChange={updateEditableStructuredValue}
+                                  fieldConfidence={fieldConfidence}
+                                  columns={2}
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="p-3 text-sm text-gray-500">
+                              No student experience data available.
+                            </p>
+                          )}
+                        </RecordSection>
+
+                        {/* SECTION 5 — BOYS' AND GIRLS' HEALTH */}
+                        <RecordSection number={5} title="Boys' and Girls' Health">
+                          <div className="space-y-4 p-3">
+                            {editableStructuredRecord.part_1.boys_health &&
+                            typeof editableStructuredRecord.part_1.boys_health === "object" &&
+                            !Array.isArray(editableStructuredRecord.part_1.boys_health) ? (
+                              <div>
+                                <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                  Boys' Health
+                                </h4>
+                                <EditableRecordGrid
+                                  fields={["done", "not_done"]}
+                                  data={
+                                    editableStructuredRecord.part_1.boys_health as {
+                                      [key: string]: StructuredValue;
+                                    }
+                                  }
+                                  path={["part_1", "boys_health"]}
+                                  onChange={updateEditableStructuredValue}
+                                  fieldConfidence={fieldConfidence}
+                                  columns={2}
+                                />
+                              </div>
+                            ) : null}
+
+                            {editableStructuredRecord.part_1.girls_health &&
+                            typeof editableStructuredRecord.part_1.girls_health === "object" &&
+                            !Array.isArray(editableStructuredRecord.part_1.girls_health) ? (
+                              <div>
+                                <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                  Girls' Health
+                                </h4>
+
+                                <EditableRecordGrid
+                                  fields={[
+                                    "age_of_menarche",
+                                    "last_menstrual_period",
+                                  ]}
+                                  data={
+                                    editableStructuredRecord.part_1.girls_health as {
+                                      [key: string]: StructuredValue;
+                                    }
+                                  }
+                                  path={["part_1", "girls_health"]}
+                                  onChange={updateEditableStructuredValue}
+                                  fieldConfidence={fieldConfidence}
+                                  columns={2}
+                                />
+
+                                <div className="mt-4">
+                                  <h5 className="mb-2 text-sm font-medium text-gray-700">
+                                    Menstrual Cycle
+                                  </h5>
+                                  <EditableRecordGrid
+                                    fields={["regular_days", "irregular_days"]}
+                                    data={
+                                      editableStructuredRecord.part_1.girls_health.cycle as {
+                                        [key: string]: StructuredValue;
+                                      }
+                                    }
+                                    path={["part_1", "girls_health", "cycle"]}
+                                    onChange={updateEditableStructuredValue}
+                                    fieldConfidence={fieldConfidence}
+                                    columns={2}
+                                  />
+                                </div>
+
+                                <div className="mt-4">
+                                  <h5 className="mb-2 text-sm font-medium text-gray-700">
+                                    Menstrual Flow
+                                  </h5>
+                                  <EditableRecordGrid
+                                    fields={["minimal", "moderate", "profuse"]}
+                                    data={
+                                      editableStructuredRecord.part_1.girls_health.flow as {
+                                        [key: string]: StructuredValue;
+                                      }
+                                    }
+                                    path={["part_1", "girls_health", "flow"]}
+                                    onChange={updateEditableStructuredValue}
+                                    fieldConfidence={fieldConfidence}
+                                    columns={3}
+                                  />
+                                </div>
+                              </div>
+                            ) : null}
+                          </div>
+                        </RecordSection>
+
+                        {/* SECTION 6 — PSYCHOSOCIAL HISTORY */}
+                        <RecordSection number={6} title="Psychosocial History">
+                          {(() => {
+                            const psychosocialHistory =
+                              editableStructuredRecord.part_1.psychosocial_history;
+
+                            if (
+                              !psychosocialHistory ||
+                              typeof psychosocialHistory !== "object" ||
+                              Array.isArray(psychosocialHistory)
+                            ) {
+                              return (
+                                <p className="p-3 text-sm text-gray-500">
+                                  No psychosocial history data available.
+                                </p>
+                              );
+                            }
+
+                            const history = psychosocialHistory as {
+                              [key: string]: StructuredValue;
+                            };
+
+                            const getObject = (
+                              value: StructuredValue | undefined
+                            ): { [key: string]: StructuredValue } | null => {
+                              if (
+                                !value ||
+                                typeof value !== "object" ||
+                                Array.isArray(value)
+                              ) {
+                                return null;
+                              }
+
+                              return value as { [key: string]: StructuredValue };
+                            };
+
+                            const drive = getObject(history.drive);
+                            const driveRegularly = drive
+                              ? getObject(drive.regularly)
+                              : null;
+
+                            const illicitDrugs = getObject(history.illicit_drugs);
+                            const regularUse = illicitDrugs
+                              ? getObject(illicitDrugs.regular_use)
+                              : null;
+
+                            const abuse = getObject(history.abuse);
+
+                            return (
+                              <div className="space-y-4 p-3">
+                                {/* CLOSE FRIEND */}
+                                <div>
+                                  <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                    Close Friend
+                                  </h4>
+                                  <EditableRecordGrid
+                                    fields={["yes", "no", "only_one", "more_than_one"]}
+                                    data={getObject(history.close_friend) ?? {}}
+                                    path={[
+                                      "part_1",
+                                      "psychosocial_history",
+                                      "close_friend",
+                                    ]}
+                                    onChange={updateEditableStructuredValue}
+                                    fieldConfidence={fieldConfidence}
+                                    columns={2}
+                                  />
+                                </div>
+
+                                {/* DRIVE */}
+                                <div>
+                                  <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                    Drive
+                                  </h4>
+
+                                  {drive ? (
+                                    <>
+                                      <EditableRecordGrid
+                                        fields={["yes", "no"]}
+                                        data={drive}
+                                        path={[
+                                          "part_1",
+                                          "psychosocial_history",
+                                          "drive",
+                                        ]}
+                                        onChange={updateEditableStructuredValue}
+                                        fieldConfidence={fieldConfidence}
+                                        columns={2}
+                                      />
+
+                                      {driveRegularly ? (
+                                        <div className="mt-3">
+                                          <h5 className="mb-2 text-sm font-medium text-gray-700">
+                                            Regularly
+                                          </h5>
+                                          <EditableRecordGrid
+                                            fields={["no", "yes"]}
+                                            data={driveRegularly}
+                                            path={[
+                                              "part_1",
+                                              "psychosocial_history",
+                                              "drive",
+                                              "regularly",
+                                            ]}
+                                            onChange={updateEditableStructuredValue}
+                                            fieldConfidence={fieldConfidence}
+                                            columns={2}
+                                          />
+                                        </div>
+                                      ) : null}
+                                    </>
+                                  ) : (
+                                    <p className="text-sm text-gray-500">
+                                      No drive data available.
+                                    </p>
+                                  )}
+                                </div>
+
+                                {/* ALCOHOL CONSUMPTION */}
+                                <div>
+                                  <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                    Alcohol Consumption
+                                  </h4>
+                                  <EditableRecordGrid
+                                    fields={["yes", "no", "how_often", "how_much"]}
+                                    data={getObject(history.drink_alcohol) ?? {}}
+                                    path={[
+                                      "part_1",
+                                      "psychosocial_history",
+                                      "drink_alcohol",
+                                    ]}
+                                    onChange={updateEditableStructuredValue}
+                                    fieldConfidence={fieldConfidence}
+                                    columns={2}
+                                  />
+                                </div>
+
+                                {/* SMOKING */}
+                                <div>
+                                  <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                    Smoking
+                                  </h4>
+                                  <EditableRecordGrid
+                                    fields={["yes", "no", "sticks_per_day", "since_when"]}
+                                    data={getObject(history.smoke) ?? {}}
+                                    path={[
+                                      "part_1",
+                                      "psychosocial_history",
+                                      "smoke",
+                                    ]}
+                                    onChange={updateEditableStructuredValue}
+                                    fieldConfidence={fieldConfidence}
+                                    columns={2}
+                                  />
+                                </div>
+
+                                {/* ILLICIT DRUGS */}
+                                <div>
+                                  <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                    Illicit Drugs
+                                  </h4>
+
+                                  {illicitDrugs ? (
+                                    <>
+                                      <EditableRecordGrid
+                                        fields={["yes", "no", "kind"]}
+                                        data={illicitDrugs}
+                                        path={[
+                                          "part_1",
+                                          "psychosocial_history",
+                                          "illicit_drugs",
+                                        ]}
+                                        onChange={updateEditableStructuredValue}
+                                        fieldConfidence={fieldConfidence}
+                                        columns={2}
+                                      />
+
+                                      {regularUse ? (
+                                        <div className="mt-3">
+                                          <h5 className="mb-2 text-sm font-medium text-gray-700">
+                                            Regular Use
+                                          </h5>
+                                          <EditableRecordGrid
+                                            fields={["no", "yes"]}
+                                            data={regularUse}
+                                            path={[
+                                              "part_1",
+                                              "psychosocial_history",
+                                              "illicit_drugs",
+                                              "regular_use",
+                                            ]}
+                                            onChange={updateEditableStructuredValue}
+                                            fieldConfidence={fieldConfidence}
+                                            columns={2}
+                                          />
+                                        </div>
+                                      ) : null}
+                                    </>
+                                  ) : (
+                                    <p className="text-sm text-gray-500">
+                                      No illicit drug data available.
+                                    </p>
+                                  )}
+                                </div>
+
+                                {/* ABUSE EXPERIENCED */}
+                                <div>
+                                  <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                    Abuse Experienced
+                                  </h4>
+                                  <EditableRecordGrid
+                                    fields={["yes", "no"]}
+                                    data={getObject(history.abuse_experienced) ?? {}}
+                                    path={[
+                                      "part_1",
+                                      "psychosocial_history",
+                                      "abuse_experienced",
+                                    ]}
+                                    onChange={updateEditableStructuredValue}
+                                    fieldConfidence={fieldConfidence}
+                                    columns={2}
+                                  />
+
+                                  {/* TYPE OF ABUSE */}
+                                  {abuse ? (
+                                    <div className="mt-3">
+                                      <h5 className="mb-2 text-sm font-medium text-gray-700">
+                                        Type of Abuse
+                                      </h5>
+
+                                      <div className="space-y-3">
+                                        {(["physical", "sexual", "verbal"] as const).map(
+                                          (type) => {
+                                            const abuseType = getObject(abuse[type]);
+
+                                            if (!abuseType) {
+                                              return null;
+                                            }
+
+                                            return (
+                                              <div key={type}>
+                                                <h6 className="mb-1 text-sm font-medium text-gray-600">
+                                                  {formatFieldLabel(type)}
+                                                </h6>
+
+                                                <EditableRecordGrid
+                                                  fields={["yes", "no"]}
+                                                  data={abuseType}
+                                                  path={[
+                                                    "part_1",
+                                                    "psychosocial_history",
+                                                    "abuse",
+                                                    type,
+                                                  ]}
+                                                  onChange={updateEditableStructuredValue}
+                                                  fieldConfidence={fieldConfidence}
+                                                  columns={2}
+                                                />
+                                              </div>
+                                            );
+                                          }
+                                        )}
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </RecordSection>
+
+                        {/* SECTION 7 — PHYSICAL EXAMINATION */}
+                        <RecordSection number={7} title="Physical Examination">
+                          {editableStructuredRecord.part_2.physical_examination &&
+                          typeof editableStructuredRecord.part_2.physical_examination === "object" &&
+                          !Array.isArray(editableStructuredRecord.part_2.physical_examination) ? (
+                            <div className="p-3">
+                              <EditablePhysicalExaminationTable
+                                data={
+                                  editableStructuredRecord.part_2
+                                    .physical_examination as {
+                                      [key: string]: StructuredValue;
+                                    }
+                                }
+                                path={["part_2", "physical_examination"]}
+                                onChange={updateEditableStructuredValue}
+                              />
+                            </div>
+                          ) : (
+                            <p className="p-3 text-sm text-gray-500">
+                              No physical examination data available.
+                            </p>
+                          )}
+                        </RecordSection>
+
+                        {/* SECTION 8 — FINDINGS AND RECOMMENDATIONS */}
+                        <RecordSection number={8} title="Findings and Recommendations">
+                          {editableStructuredRecord.part_2.findings_and_recommendations &&
+                          typeof editableStructuredRecord.part_2.findings_and_recommendations === "object" &&
+                          !Array.isArray(editableStructuredRecord.part_2.findings_and_recommendations) ? (
+                            <div className="space-y-4 p-3">
+                              <EditableRecordGrid
+                                fields={[
+                                  "other_significant_findings",
+                                  "impressions",
+                                  "recommendations",
+                                ]}
+                                data={
+                                  editableStructuredRecord.part_2
+                                    .findings_and_recommendations as {
+                                      [key: string]: StructuredValue;
+                                    }
+                                }
+                                path={[
+                                  "part_2",
+                                  "findings_and_recommendations",
+                                ]}
+                                onChange={updateEditableStructuredValue}
+                                fieldConfidence={fieldConfidence}
+                                columns={1}
+                              />
+
+                              {/* FITNESS CERTIFICATION */}
+                              {(() => {
+                                const findings =
+                                  editableStructuredRecord.part_2
+                                    .findings_and_recommendations as {
+                                      [key: string]: StructuredValue;
+                                    };
+
+                                const fitness = findings.fitness_certification;
+
+                                if (
+                                  !fitness ||
+                                  typeof fitness !== "object" ||
+                                  Array.isArray(fitness)
+                                ) {
+                                  return null;
+                                }
+
+                                return (
+                                  <div>
+                                    <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                      Fitness Certification
+                                    </h4>
+
+                                    <EditableRecordGrid
+                                      fields={[
+                                        "fit_for_enrollment",
+                                        "not_fit_for_enrollment",
+                                        "pending_reason",
+                                      ]}
+                                      data={fitness as { [key: string]: StructuredValue }}
+                                      path={[
+                                        "part_2",
+                                        "findings_and_recommendations",
+                                        "fitness_certification",
+                                      ]}
+                                      onChange={updateEditableStructuredValue}
+                                      fieldConfidence={fieldConfidence}
+                                      columns={1}
+                                    />
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                          ) : (
+                            <p className="p-3 text-sm text-gray-500">
+                              No findings and recommendations data available.
+                            </p>
+                          )}
+                        </RecordSection>
+
+                        {/* SECTION 9 — PHYSICIAN DETAILS */}
+                        <RecordSection number={9} title="Physician Details">
+                          {editableStructuredRecord.part_2.physician_details &&
+                          typeof editableStructuredRecord.part_2.physician_details === "object" &&
+                          !Array.isArray(editableStructuredRecord.part_2.physician_details) ? (
+                            <div className="p-3">
+                              <EditableRecordGrid
+                                fields={[
+                                  "license_number",
+                                  "date_of_examination",
+                                ]}
+                                data={
+                                  editableStructuredRecord.part_2.physician_details as {
+                                    [key: string]: StructuredValue;
+                                  }
+                                }
+                                path={["part_2", "physician_details"]}
+                                onChange={updateEditableStructuredValue}
+                                fieldConfidence={fieldConfidence}
+                                columns={2}
+                              />
+                            </div>
+                          ) : (
+                            <p className="p-3 text-sm text-gray-500">
+                              No physician details available.
+                            </p>
+                          )}
+                        </RecordSection>
+                      </div>
+                    ) : (
+                      <>
                     <div>
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <h3 className="text-base font-semibold text-gray-800 sm:text-lg">
@@ -2318,6 +3930,8 @@ async function processImage() {
                         </p>
                       </div>
                     )}
+                      </>
+                    )}
                   </div>
                 </section>
 
@@ -2329,6 +3943,12 @@ async function processImage() {
                         <button
                           type="button"
                           onClick={() => {
+                            if (isCmdiHealthRecord && editableStructuredRecord) {
+                              setReviewedStructuredRecord(
+                                JSON.parse(JSON.stringify(editableStructuredRecord))
+                              );
+                            }
+
                             setReviewFinished(true);
                             setReviewOpen(false);
                           }}
@@ -2363,22 +3983,582 @@ async function processImage() {
 
                   <div className="p-4 sm:p-6">
 
-                    <textarea
-                      value={correctedText}
-                      onChange={(event) =>
-                        setCorrectedText(
-                          event.target.value
-                        )
-                      }
-                      rows={18}
-                      className="w-full resize-y rounded-lg border border-green-200 bg-white px-4 py-3 text-sm leading-6 text-gray-700 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
-                    />
+                      {isCmdiHealthRecord && reviewedStructuredRecord ? (
+                        <div className="space-y-6">
 
-                    <p className="mt-3 text-xs leading-5 text-gray-400">
-                      Layer 3 contains the final corrected copy that will be saved to the database.
-                    </p>
+                          {/* PART 1 */}
 
-                  </div>
+                          <section className="overflow-hidden rounded-lg border border-gray-200">
+
+                            <div className="border-b border-gray-200 bg-gray-50 px-4 py-3">
+                              <h3 className="font-semibold text-gray-800">
+                                Part 1 — Student Health Information
+                              </h3>
+                            </div>
+
+                            <div className="space-y-5 p-4">
+
+                              {/* SECTION 1 — STUDENT AND FAMILY INFORMATION */}
+
+                              <RecordSection number={1} title="Student and Family Information">
+                                <div className="space-y-4 p-3">
+
+                                  <RecordGrid
+                                    fields={[
+                                      "shs_grade_level",
+                                      "section",
+                                      "college_course",
+                                      "level_and_block",
+                                      "student_name",
+                                      "civil_status",
+                                      "gender",
+                                      "preferred_gender",
+                                      "student_address",
+                                      "student_contact_number",
+                                      "age",
+                                      "birthday",
+                                      "birthplace",
+                                      "nationality",
+                                      "religion",
+                                    ]}
+                                    data={reviewedStructuredRecord?.part_1}
+                                    columns={2}
+                                  />
+
+                                  <div>
+                                    <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                      Spouse Information
+                                    </h4>
+                                    <RecordGrid
+                                      fields={[
+                                        "spouse_name_if_married",
+                                        "spouse_contact_number",
+                                        "spouse_address",
+                                        "spouse_occupation",
+                                      ]}
+                                      data={reviewedStructuredRecord?.part_1}
+                                      columns={2}
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                      Mother / Guardian Information
+                                    </h4>
+                                    <RecordGrid
+                                      fields={[
+                                        "mother_guardian_name",
+                                        "mother_guardian_contact_number",
+                                        "mother_guardian_address",
+                                        "mother_guardian_occupation",
+                                      ]}
+                                      data={reviewedStructuredRecord?.part_1}
+                                      columns={2}
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                      Father Information
+                                    </h4>
+                                    <RecordGrid
+                                      fields={[
+                                        "father_name",
+                                        "father_contact_number",
+                                        "father_address",
+                                        "father_occupation",
+                                      ]}
+                                      data={reviewedStructuredRecord?.part_1}
+                                      columns={2}
+                                    />
+                                  </div>
+
+                                </div>
+                              </RecordSection>
+
+                              {/* SECTION 2 — MEDICAL HISTORY */}
+
+                              <RecordSection number={2} title="Medical History">
+                                <div className="p-3">
+                                  <YesNoTable
+                                    data={reviewedStructuredRecord?.part_1.medical_history as {
+                                      [key: string]: StructuredValue;
+                                    }}
+                                  />
+                                </div>
+                              </RecordSection>
+
+                              {/* SECTION 3 — FAMILY HISTORY */}
+                              <RecordSection number={3} title="Family History">
+                                <div className="p-3">
+                                  <YesNoTable
+                                    data={reviewedStructuredRecord?.part_1.family_history as {
+                                      [key: string]: StructuredValue;
+                                    }}
+                                  />
+                                </div>
+                              </RecordSection>
+
+                              {/* SECTION 4 — STUDENT EXPERIENCES */}
+                              <RecordSection number={4} title="Student Experiences">
+                                <div className="space-y-3 p-3">
+
+                                  {(() => {
+                                    const experiences = reviewedStructuredRecord?.part_1.student_experiences;
+
+                                    if (!experiences || typeof experiences !== "object" || Array.isArray(experiences)) {
+                                      return <p className="text-sm text-gray-500">No student experience data available.</p>;
+                                    }
+
+                                    const hospitalization = experiences.hospitalization as {
+                                      [key: string]: StructuredValue;
+                                    } | null;
+
+                                    const surgery = experiences.surgery_operation as {
+                                      [key: string]: StructuredValue;
+                                    } | null;
+
+                                    const medication = experiences.special_medication as {
+                                      [key: string]: StructuredValue;
+                                    } | null;
+
+                                    return (
+                                      <>
+                                        <RecordOptions
+                                          title="Hospitalization"
+                                          options={[
+                                            { label: "No", value: hospitalization?.no ?? null },
+                                            { label: "Yes", value: hospitalization?.yes ?? null },
+                                          ]}
+                                        />
+                                        <RecordField
+                                          label="Reason for Hospitalization"
+                                          value={hospitalization?.reason ?? null}
+                                        />
+
+                                        <RecordOptions
+                                          title="Surgery / Operation"
+                                          options={[
+                                            { label: "No", value: surgery?.no ?? null },
+                                            { label: "Yes", value: surgery?.yes ?? null },
+                                          ]}
+                                        />
+                                        <RecordField
+                                          label="Reason for Surgery / Operation"
+                                          value={surgery?.reason ?? null}
+                                        />
+
+                                        <RecordOptions
+                                          title="Special Medication"
+                                          options={[
+                                            { label: "No", value: medication?.no ?? null },
+                                            { label: "Yes", value: medication?.yes ?? null },
+                                          ]}
+                                        />
+                                        <RecordField
+                                          label="What Drugs?"
+                                          value={medication?.what_drugs ?? null}
+                                        />
+                                      </>
+                                    );
+                                  })()}
+
+                                </div>
+                              </RecordSection>
+
+                              {/* SECTION 5 — BOYS' AND GIRLS' HEALTH */}
+                              <RecordSection number={5} title="Boys' and Girls' Health">
+                                <div className="space-y-4 p-3">
+
+                                  {/* BOYS' HEALTH */}
+
+                                  <div>
+                                    <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                      Boys' Health
+                                    </h4>
+
+                                    {(() => {
+                                      const boysHealth = reviewedStructuredRecord?.part_1.boys_health;
+
+                                      const data =
+                                        boysHealth &&
+                                        typeof boysHealth === "object" &&
+                                        !Array.isArray(boysHealth)
+                                          ? boysHealth as { [key: string]: StructuredValue }
+                                          : {};
+
+                                      return (
+                                        <RecordOptions
+                                          title="Circumcision"
+                                          options={[
+                                            { label: "Done", value: data.done ?? null },
+                                            { label: "Not Done", value: data.not_done ?? null },
+                                          ]}
+                                        />
+                                      );
+                                    })()}
+                                  </div>
+
+                                 {/* GIRLS' HEALTH */}
+                                  <div>
+                                    <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                      Girls' Health
+                                    </h4>
+
+                                    {(() => {
+                                      const girlsHealth = reviewedStructuredRecord?.part_1.girls_health;
+
+                                      const data =
+                                        girlsHealth &&
+                                        typeof girlsHealth === "object" &&
+                                        !Array.isArray(girlsHealth)
+                                          ? girlsHealth as { [key: string]: StructuredValue }
+                                          : {};
+
+                                      const cycle =
+                                        data.cycle &&
+                                        typeof data.cycle === "object" &&
+                                        !Array.isArray(data.cycle)
+                                          ? data.cycle as { [key: string]: StructuredValue }
+                                          : {};
+
+                                      const flow =
+                                        data.flow &&
+                                        typeof data.flow === "object" &&
+                                        !Array.isArray(data.flow)
+                                          ? data.flow as { [key: string]: StructuredValue }
+                                          : {};
+
+                                      return (
+                                        <>
+                                          <RecordGrid
+                                            fields={[
+                                              "age_of_menarche",
+                                              "last_menstrual_period",
+                                            ]}
+                                            data={data}
+                                            columns={2}
+                                          />
+
+                                          <RecordOptions
+                                            title="Menstrual Cycle"
+                                            options={[
+                                              { label: "Regular", value: cycle.regular_days ?? null },
+                                              { label: "Irregular", value: cycle.irregular_days ?? null },
+                                            ]}
+                                          />
+
+                                          <RecordOptions
+                                            title="Menstrual Flow"
+                                            options={[
+                                              { label: "Minimal", value: flow.minimal ?? null },
+                                              { label: "Moderate", value: flow.moderate ?? null },
+                                              { label: "Profuse", value: flow.profuse ?? null },
+                                            ]}
+                                          />
+                                        </>
+                                      );
+                                    })()}
+                                  </div>
+
+                                </div>
+                              </RecordSection>
+
+                              {/* SECTION 6 — PSYCHOSOCIAL HISTORY */}
+                              <RecordSection number={6} title="Psychosocial History">
+                                {(() => {
+                                  const psychosocial = reviewedStructuredRecord?.part_1.psychosocial_history;
+
+                                  const data =
+                                    psychosocial &&
+                                    typeof psychosocial === "object" &&
+                                    !Array.isArray(psychosocial)
+                                      ? psychosocial as { [key: string]: StructuredValue }
+                                      : {};
+
+                                  const getObject = (value: StructuredValue) =>
+                                    value && typeof value === "object" && !Array.isArray(value)
+                                      ? value as { [key: string]: StructuredValue }
+                                      : {};
+
+                                  const closeFriend = getObject(data.close_friend);
+                                  const drive = getObject(data.drive);
+                                  const driveRegularly = getObject(drive.regularly);
+                                  const drinkAlcohol = getObject(data.drink_alcohol);
+                                  const smoke = getObject(data.smoke);
+                                  const illicitDrugs = getObject(data.illicit_drugs);
+                                  const regularUse = getObject(illicitDrugs.regular_use);
+                                  const abuseExperienced = getObject(data.abuse_experienced);
+                                  const abuse = getObject(data.abuse);
+                                  const physical = getObject(abuse.physical);
+                                  const sexual = getObject(abuse.sexual);
+                                  const verbal = getObject(abuse.verbal);
+
+                                  return (
+                                    <div className="space-y-4 p-3">
+
+                                      <RecordOptions
+                                        title="Close Friend"
+                                        options={[
+                                          { label: "Yes", value: closeFriend.yes ?? null },
+                                          { label: "No", value: closeFriend.no ?? null },
+                                          { label: "Only One", value: closeFriend.only_one ?? null },
+                                          { label: "More Than 1", value: closeFriend.more_than_one ?? null },
+                                        ]}
+                                      />
+
+                                      <RecordOptions
+                                        title="Drive"
+                                        options={[
+                                          { label: "Yes", value: drive.yes ?? null },
+                                          { label: "No", value: drive.no ?? null },
+                                        ]}
+                                      />
+
+                                      <RecordOptions
+                                        title="Drive Regularly"
+                                        options={[
+                                          { label: "No", value: driveRegularly.no ?? null },
+                                          { label: "Yes", value: driveRegularly.yes ?? null },
+                                        ]}
+                                      />
+
+                                      <RecordOptions
+                                        title="Drink Alcohol"
+                                        options={[
+                                          { label: "Yes", value: drinkAlcohol.yes ?? null },
+                                          { label: "No", value: drinkAlcohol.no ?? null },
+                                        ]}
+                                      />
+
+                                      <RecordGrid
+                                        fields={["how_often", "how_much"]}
+                                        data={drinkAlcohol}
+                                        columns={2}
+                                      />
+
+                                      <RecordOptions
+                                        title="Smoke"
+                                        options={[
+                                          { label: "Yes", value: smoke.yes ?? null },
+                                          { label: "No", value: smoke.no ?? null },
+                                        ]}
+                                      />
+
+                                      <RecordGrid
+                                        fields={["sticks_per_day", "since_when"]}
+                                        data={smoke}
+                                        columns={2}
+                                      />
+
+                                      <RecordOptions
+                                        title="Illicit Drugs"
+                                        options={[
+                                          { label: "Yes", value: illicitDrugs.yes ?? null },
+                                          { label: "No", value: illicitDrugs.no ?? null },
+                                        ]}
+                                      />
+
+                                      <RecordGrid
+                                        fields={["kind"]}
+                                        data={illicitDrugs}
+                                        columns={1}
+                                      />
+
+                                      <RecordOptions
+                                        title="Regular Use"
+                                        options={[
+                                          { label: "No", value: regularUse.no ?? null },
+                                          { label: "Yes", value: regularUse.yes ?? null },
+                                        ]}
+                                      />
+
+                                      <RecordOptions
+                                        title="Abuse Experienced"
+                                        options={[
+                                          { label: "Yes", value: abuseExperienced.yes ?? null },
+                                          { label: "No", value: abuseExperienced.no ?? null },
+                                        ]}
+                                      />
+
+                                      <div>
+                                        <h4 className="mb-2 text-sm font-semibold text-gray-700">
+                                          Types of Abuse
+                                        </h4>
+
+                                        <RecordOptions
+                                          title="Physical"
+                                          options={[
+                                            { label: "Yes", value: physical.yes ?? null },
+                                            { label: "No", value: physical.no ?? null },
+                                          ]}
+                                        />
+
+                                        <RecordOptions
+                                          title="Sexual"
+                                          options={[
+                                            { label: "Yes", value: sexual.yes ?? null },
+                                            { label: "No", value: sexual.no ?? null },
+                                          ]}
+                                        />
+
+                                        <RecordOptions
+                                          title="Verbal"
+                                          options={[
+                                            { label: "Yes", value: verbal.yes ?? null },
+                                            { label: "No", value: verbal.no ?? null },
+                                          ]}
+                                        />
+                                      </div>
+
+                                    </div>
+                                  );
+                                })()}
+                              </RecordSection>
+
+                            </div>
+
+                          </section>
+
+                          {/* PART 2 */}
+
+                          <section className="overflow-hidden rounded-lg border border-gray-200">
+
+                            <div className="border-b border-gray-200 bg-gray-50 px-4 py-3">
+                              <h3 className="font-semibold text-gray-800">
+                                Part 2 — Physical Examination and Findings
+                              </h3>
+                            </div>
+
+                            {/* SECTION 7 — PHYSICAL EXAMINATION */}
+                              <RecordSection number={7} title="Physical Examination">
+                                <div className="p-3">
+                                  <PhysicalExaminationTable
+                                    data={
+                                      (reviewedStructuredRecord.part_2.physical_examination as {
+                                        [key: string]: StructuredValue;
+                                      } | null) ?? {}
+                                    }
+                                  />
+                                </div>
+                              </RecordSection>
+
+                              {/* SECTION 8 — FINDINGS AND RECOMMENDATIONS */}
+                              <RecordSection number={8} title="Findings and Recommendations">
+                                <RecordGrid
+                                  fields={[
+                                    "other_significant_findings",
+                                    "impressions",
+                                    "recommendations",
+                                  ]}
+                                  data={
+                                    (reviewedStructuredRecord.part_2.findings_and_recommendations as {
+                                      [key: string]: StructuredValue;
+                                    } | null) ?? {}
+                                  }
+                                />
+
+                                <RecordOptions
+                                  title="Fitness Certification"
+                                  options={[
+                                    {
+                                      label: "Fit for Enrollment",
+                                      value: (
+                                        (reviewedStructuredRecord.part_2.findings_and_recommendations as any)
+                                          ?.fitness_certification?.fit_for_enrollment
+                                      ),
+                                    },
+                                    {
+                                      label: "Not Fit for Enrollment",
+                                      value: (
+                                        (reviewedStructuredRecord.part_2.findings_and_recommendations as any)
+                                          ?.fitness_certification?.not_fit_for_enrollment
+                                      ),
+                                    },
+                                  ]}
+                                />
+
+                                <RecordGrid
+                                  fields={["pending_reason"]}
+                                  data={{
+                                    pending_reason:
+                                      (
+                                        (reviewedStructuredRecord.part_2.findings_and_recommendations as any)
+                                          ?.fitness_certification?.pending_reason
+                                      ) ?? null,
+                                  }}
+                                />
+                              </RecordSection>
+
+                              {/* SECTION 9 — PHYSICIAN DETAILS */}
+                              <RecordSection number={9} title="Physician Details">
+                                <RecordGrid
+                                  fields={["license_number", "date_of_examination"]}
+                                  data={
+                                    (reviewedStructuredRecord?.part_2.physician_details as {
+                                      [key: string]: StructuredValue;
+                                    } | null) ?? {}
+                                  }
+                                />
+                              </RecordSection>
+
+                          </section>
+
+                          {/* UNMAPPED OCR TEXT */}
+                          {unmappedOCRText.length > 0 && (
+                            <details className="overflow-hidden rounded-lg border border-gray-200">
+                              <summary className="cursor-pointer list-none bg-gray-50 px-4 py-3 font-semibold text-gray-800">
+                                Additional Extracted Text ({unmappedOCRText.length})
+                              </summary>
+
+                              <div className="border-t border-gray-200">
+                                <p className="px-4 pt-3 text-xs text-gray-500">
+                                  OCR detections that were not assigned to structured fields.
+                                </p>
+
+                                <div className="divide-y divide-gray-100">
+                                  {unmappedOCRText.map((item, index) => (
+                                    <div
+                                      key={index}
+                                      className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                                    >
+                                      <p className="break-words text-sm text-gray-700">
+                                        {item.text}
+                                      </p>
+
+                                      <span className="shrink-0 text-xs text-gray-400">
+                                        {Number(item.confidence).toFixed(1)}% confidence
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </details>
+                          )}
+
+                          <p className="text-xs leading-5 text-gray-400">
+                            Structured data extracted from the CMDI Health Record using PaddleOCR.
+                          </p>
+
+                        </div>
+                      ) : (
+                        <>
+                          <textarea
+                            value={correctedText}
+                            onChange={(event) =>
+                              setCorrectedText(event.target.value)
+                            }
+                            rows={18}
+                            className="w-full resize-y rounded-lg border border-green-200 bg-white px-4 py-3 text-sm leading-6 text-gray-700 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
+                          />
+
+                          <p className="mt-3 text-xs leading-5 text-gray-400">
+                            Layer 3 contains the final corrected copy that will be saved to the database.
+                          </p>
+                        </>
+                      )}
+
+                    </div>
 
                 </section>}
 

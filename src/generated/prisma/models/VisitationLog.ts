@@ -39,6 +39,7 @@ export type VisitationLogSumAggregateOutputType = {
 export type VisitationLogMinAggregateOutputType = {
   id: number | null
   patientId: number | null
+  visitorName: string | null
   visitDate: Date | null
   timeIn: string | null
   courseYearBlock: string | null
@@ -58,6 +59,7 @@ export type VisitationLogMinAggregateOutputType = {
 export type VisitationLogMaxAggregateOutputType = {
   id: number | null
   patientId: number | null
+  visitorName: string | null
   visitDate: Date | null
   timeIn: string | null
   courseYearBlock: string | null
@@ -77,6 +79,7 @@ export type VisitationLogMaxAggregateOutputType = {
 export type VisitationLogCountAggregateOutputType = {
   id: number
   patientId: number
+  visitorName: number
   visitDate: number
   timeIn: number
   courseYearBlock: number
@@ -108,6 +111,7 @@ export type VisitationLogSumAggregateInputType = {
 export type VisitationLogMinAggregateInputType = {
   id?: true
   patientId?: true
+  visitorName?: true
   visitDate?: true
   timeIn?: true
   courseYearBlock?: true
@@ -127,6 +131,7 @@ export type VisitationLogMinAggregateInputType = {
 export type VisitationLogMaxAggregateInputType = {
   id?: true
   patientId?: true
+  visitorName?: true
   visitDate?: true
   timeIn?: true
   courseYearBlock?: true
@@ -146,6 +151,7 @@ export type VisitationLogMaxAggregateInputType = {
 export type VisitationLogCountAggregateInputType = {
   id?: true
   patientId?: true
+  visitorName?: true
   visitDate?: true
   timeIn?: true
   courseYearBlock?: true
@@ -251,7 +257,8 @@ export type VisitationLogGroupByArgs<ExtArgs extends runtime.Types.Extensions.In
 
 export type VisitationLogGroupByOutputType = {
   id: number
-  patientId: number
+  patientId: number | null
+  visitorName: string | null
   visitDate: Date
   timeIn: string
   courseYearBlock: string | null
@@ -293,7 +300,8 @@ export type VisitationLogWhereInput = {
   OR?: Prisma.VisitationLogWhereInput[]
   NOT?: Prisma.VisitationLogWhereInput | Prisma.VisitationLogWhereInput[]
   id?: Prisma.IntFilter<"VisitationLog"> | number
-  patientId?: Prisma.IntFilter<"VisitationLog"> | number
+  patientId?: Prisma.IntNullableFilter<"VisitationLog"> | number | null
+  visitorName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   visitDate?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
   timeIn?: Prisma.StringFilter<"VisitationLog"> | string
   courseYearBlock?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
@@ -308,12 +316,14 @@ export type VisitationLogWhereInput = {
   nod?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   createdAt?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
-  patient?: Prisma.XOR<Prisma.PatientScalarRelationFilter, Prisma.PatientWhereInput>
+  patient?: Prisma.XOR<Prisma.PatientNullableScalarRelationFilter, Prisma.PatientWhereInput> | null
+  medicineTransactions?: Prisma.MedicineTransactionListRelationFilter
 }
 
 export type VisitationLogOrderByWithRelationInput = {
   id?: Prisma.SortOrder
-  patientId?: Prisma.SortOrder
+  patientId?: Prisma.SortOrderInput | Prisma.SortOrder
+  visitorName?: Prisma.SortOrderInput | Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
   courseYearBlock?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -329,6 +339,7 @@ export type VisitationLogOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   patient?: Prisma.PatientOrderByWithRelationInput
+  medicineTransactions?: Prisma.MedicineTransactionOrderByRelationAggregateInput
 }
 
 export type VisitationLogWhereUniqueInput = Prisma.AtLeast<{
@@ -336,7 +347,8 @@ export type VisitationLogWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.VisitationLogWhereInput | Prisma.VisitationLogWhereInput[]
   OR?: Prisma.VisitationLogWhereInput[]
   NOT?: Prisma.VisitationLogWhereInput | Prisma.VisitationLogWhereInput[]
-  patientId?: Prisma.IntFilter<"VisitationLog"> | number
+  patientId?: Prisma.IntNullableFilter<"VisitationLog"> | number | null
+  visitorName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   visitDate?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
   timeIn?: Prisma.StringFilter<"VisitationLog"> | string
   courseYearBlock?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
@@ -351,12 +363,14 @@ export type VisitationLogWhereUniqueInput = Prisma.AtLeast<{
   nod?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   createdAt?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
-  patient?: Prisma.XOR<Prisma.PatientScalarRelationFilter, Prisma.PatientWhereInput>
+  patient?: Prisma.XOR<Prisma.PatientNullableScalarRelationFilter, Prisma.PatientWhereInput> | null
+  medicineTransactions?: Prisma.MedicineTransactionListRelationFilter
 }, "id">
 
 export type VisitationLogOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
-  patientId?: Prisma.SortOrder
+  patientId?: Prisma.SortOrderInput | Prisma.SortOrder
+  visitorName?: Prisma.SortOrderInput | Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
   courseYearBlock?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -383,7 +397,8 @@ export type VisitationLogScalarWhereWithAggregatesInput = {
   OR?: Prisma.VisitationLogScalarWhereWithAggregatesInput[]
   NOT?: Prisma.VisitationLogScalarWhereWithAggregatesInput | Prisma.VisitationLogScalarWhereWithAggregatesInput[]
   id?: Prisma.IntWithAggregatesFilter<"VisitationLog"> | number
-  patientId?: Prisma.IntWithAggregatesFilter<"VisitationLog"> | number
+  patientId?: Prisma.IntNullableWithAggregatesFilter<"VisitationLog"> | number | null
+  visitorName?: Prisma.StringNullableWithAggregatesFilter<"VisitationLog"> | string | null
   visitDate?: Prisma.DateTimeWithAggregatesFilter<"VisitationLog"> | Date | string
   timeIn?: Prisma.StringWithAggregatesFilter<"VisitationLog"> | string
   courseYearBlock?: Prisma.StringNullableWithAggregatesFilter<"VisitationLog"> | string | null
@@ -401,6 +416,7 @@ export type VisitationLogScalarWhereWithAggregatesInput = {
 }
 
 export type VisitationLogCreateInput = {
+  visitorName?: string | null
   visitDate: Date | string
   timeIn: string
   courseYearBlock?: string | null
@@ -415,12 +431,14 @@ export type VisitationLogCreateInput = {
   nod?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
-  patient: Prisma.PatientCreateNestedOneWithoutVisitationLogsInput
+  patient?: Prisma.PatientCreateNestedOneWithoutVisitationLogsInput
+  medicineTransactions?: Prisma.MedicineTransactionCreateNestedManyWithoutVisitationLogInput
 }
 
 export type VisitationLogUncheckedCreateInput = {
   id?: number
-  patientId: number
+  patientId?: number | null
+  visitorName?: string | null
   visitDate: Date | string
   timeIn: string
   courseYearBlock?: string | null
@@ -435,9 +453,11 @@ export type VisitationLogUncheckedCreateInput = {
   nod?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  medicineTransactions?: Prisma.MedicineTransactionUncheckedCreateNestedManyWithoutVisitationLogInput
 }
 
 export type VisitationLogUpdateInput = {
+  visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
   courseYearBlock?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -452,12 +472,14 @@ export type VisitationLogUpdateInput = {
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  patient?: Prisma.PatientUpdateOneRequiredWithoutVisitationLogsNestedInput
+  patient?: Prisma.PatientUpdateOneWithoutVisitationLogsNestedInput
+  medicineTransactions?: Prisma.MedicineTransactionUpdateManyWithoutVisitationLogNestedInput
 }
 
 export type VisitationLogUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  patientId?: Prisma.IntFieldUpdateOperationsInput | number
+  patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
   courseYearBlock?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -472,11 +494,13 @@ export type VisitationLogUncheckedUpdateInput = {
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  medicineTransactions?: Prisma.MedicineTransactionUncheckedUpdateManyWithoutVisitationLogNestedInput
 }
 
 export type VisitationLogCreateManyInput = {
   id?: number
-  patientId: number
+  patientId?: number | null
+  visitorName?: string | null
   visitDate: Date | string
   timeIn: string
   courseYearBlock?: string | null
@@ -494,6 +518,7 @@ export type VisitationLogCreateManyInput = {
 }
 
 export type VisitationLogUpdateManyMutationInput = {
+  visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
   courseYearBlock?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -512,7 +537,8 @@ export type VisitationLogUpdateManyMutationInput = {
 
 export type VisitationLogUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  patientId?: Prisma.IntFieldUpdateOperationsInput | number
+  patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
   courseYearBlock?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -542,6 +568,7 @@ export type VisitationLogOrderByRelationAggregateInput = {
 export type VisitationLogCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  visitorName?: Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
   courseYearBlock?: Prisma.SortOrder
@@ -566,6 +593,7 @@ export type VisitationLogAvgOrderByAggregateInput = {
 export type VisitationLogMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  visitorName?: Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
   courseYearBlock?: Prisma.SortOrder
@@ -585,6 +613,7 @@ export type VisitationLogMaxOrderByAggregateInput = {
 export type VisitationLogMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  visitorName?: Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
   courseYearBlock?: Prisma.SortOrder
@@ -604,6 +633,11 @@ export type VisitationLogMinOrderByAggregateInput = {
 export type VisitationLogSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+}
+
+export type VisitationLogNullableScalarRelationFilter = {
+  is?: Prisma.VisitationLogWhereInput | null
+  isNot?: Prisma.VisitationLogWhereInput | null
 }
 
 export type VisitationLogCreateNestedManyWithoutPatientInput = {
@@ -648,7 +682,24 @@ export type VisitationLogUncheckedUpdateManyWithoutPatientNestedInput = {
   deleteMany?: Prisma.VisitationLogScalarWhereInput | Prisma.VisitationLogScalarWhereInput[]
 }
 
+export type VisitationLogCreateNestedOneWithoutMedicineTransactionsInput = {
+  create?: Prisma.XOR<Prisma.VisitationLogCreateWithoutMedicineTransactionsInput, Prisma.VisitationLogUncheckedCreateWithoutMedicineTransactionsInput>
+  connectOrCreate?: Prisma.VisitationLogCreateOrConnectWithoutMedicineTransactionsInput
+  connect?: Prisma.VisitationLogWhereUniqueInput
+}
+
+export type VisitationLogUpdateOneWithoutMedicineTransactionsNestedInput = {
+  create?: Prisma.XOR<Prisma.VisitationLogCreateWithoutMedicineTransactionsInput, Prisma.VisitationLogUncheckedCreateWithoutMedicineTransactionsInput>
+  connectOrCreate?: Prisma.VisitationLogCreateOrConnectWithoutMedicineTransactionsInput
+  upsert?: Prisma.VisitationLogUpsertWithoutMedicineTransactionsInput
+  disconnect?: Prisma.VisitationLogWhereInput | boolean
+  delete?: Prisma.VisitationLogWhereInput | boolean
+  connect?: Prisma.VisitationLogWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.VisitationLogUpdateToOneWithWhereWithoutMedicineTransactionsInput, Prisma.VisitationLogUpdateWithoutMedicineTransactionsInput>, Prisma.VisitationLogUncheckedUpdateWithoutMedicineTransactionsInput>
+}
+
 export type VisitationLogCreateWithoutPatientInput = {
+  visitorName?: string | null
   visitDate: Date | string
   timeIn: string
   courseYearBlock?: string | null
@@ -663,10 +714,12 @@ export type VisitationLogCreateWithoutPatientInput = {
   nod?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  medicineTransactions?: Prisma.MedicineTransactionCreateNestedManyWithoutVisitationLogInput
 }
 
 export type VisitationLogUncheckedCreateWithoutPatientInput = {
   id?: number
+  visitorName?: string | null
   visitDate: Date | string
   timeIn: string
   courseYearBlock?: string | null
@@ -681,6 +734,7 @@ export type VisitationLogUncheckedCreateWithoutPatientInput = {
   nod?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  medicineTransactions?: Prisma.MedicineTransactionUncheckedCreateNestedManyWithoutVisitationLogInput
 }
 
 export type VisitationLogCreateOrConnectWithoutPatientInput = {
@@ -714,7 +768,8 @@ export type VisitationLogScalarWhereInput = {
   OR?: Prisma.VisitationLogScalarWhereInput[]
   NOT?: Prisma.VisitationLogScalarWhereInput | Prisma.VisitationLogScalarWhereInput[]
   id?: Prisma.IntFilter<"VisitationLog"> | number
-  patientId?: Prisma.IntFilter<"VisitationLog"> | number
+  patientId?: Prisma.IntNullableFilter<"VisitationLog"> | number | null
+  visitorName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   visitDate?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
   timeIn?: Prisma.StringFilter<"VisitationLog"> | string
   courseYearBlock?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
@@ -731,8 +786,103 @@ export type VisitationLogScalarWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
 }
 
+export type VisitationLogCreateWithoutMedicineTransactionsInput = {
+  visitorName?: string | null
+  visitDate: Date | string
+  timeIn: string
+  courseYearBlock?: string | null
+  complaint?: string | null
+  signature?: string | null
+  medicineGiven?: string | null
+  quantity?: string | null
+  adviserInformed?: string
+  guardianInformed?: string
+  finalEvaluation?: string | null
+  timeOut?: string | null
+  nod?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  patient?: Prisma.PatientCreateNestedOneWithoutVisitationLogsInput
+}
+
+export type VisitationLogUncheckedCreateWithoutMedicineTransactionsInput = {
+  id?: number
+  patientId?: number | null
+  visitorName?: string | null
+  visitDate: Date | string
+  timeIn: string
+  courseYearBlock?: string | null
+  complaint?: string | null
+  signature?: string | null
+  medicineGiven?: string | null
+  quantity?: string | null
+  adviserInformed?: string
+  guardianInformed?: string
+  finalEvaluation?: string | null
+  timeOut?: string | null
+  nod?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type VisitationLogCreateOrConnectWithoutMedicineTransactionsInput = {
+  where: Prisma.VisitationLogWhereUniqueInput
+  create: Prisma.XOR<Prisma.VisitationLogCreateWithoutMedicineTransactionsInput, Prisma.VisitationLogUncheckedCreateWithoutMedicineTransactionsInput>
+}
+
+export type VisitationLogUpsertWithoutMedicineTransactionsInput = {
+  update: Prisma.XOR<Prisma.VisitationLogUpdateWithoutMedicineTransactionsInput, Prisma.VisitationLogUncheckedUpdateWithoutMedicineTransactionsInput>
+  create: Prisma.XOR<Prisma.VisitationLogCreateWithoutMedicineTransactionsInput, Prisma.VisitationLogUncheckedCreateWithoutMedicineTransactionsInput>
+  where?: Prisma.VisitationLogWhereInput
+}
+
+export type VisitationLogUpdateToOneWithWhereWithoutMedicineTransactionsInput = {
+  where?: Prisma.VisitationLogWhereInput
+  data: Prisma.XOR<Prisma.VisitationLogUpdateWithoutMedicineTransactionsInput, Prisma.VisitationLogUncheckedUpdateWithoutMedicineTransactionsInput>
+}
+
+export type VisitationLogUpdateWithoutMedicineTransactionsInput = {
+  visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  timeIn?: Prisma.StringFieldUpdateOperationsInput | string
+  courseYearBlock?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  complaint?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  signature?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  medicineGiven?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quantity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  patient?: Prisma.PatientUpdateOneWithoutVisitationLogsNestedInput
+}
+
+export type VisitationLogUncheckedUpdateWithoutMedicineTransactionsInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  timeIn?: Prisma.StringFieldUpdateOperationsInput | string
+  courseYearBlock?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  complaint?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  signature?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  medicineGiven?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quantity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type VisitationLogCreateManyPatientInput = {
   id?: number
+  visitorName?: string | null
   visitDate: Date | string
   timeIn: string
   courseYearBlock?: string | null
@@ -750,6 +900,7 @@ export type VisitationLogCreateManyPatientInput = {
 }
 
 export type VisitationLogUpdateWithoutPatientInput = {
+  visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
   courseYearBlock?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -764,10 +915,12 @@ export type VisitationLogUpdateWithoutPatientInput = {
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  medicineTransactions?: Prisma.MedicineTransactionUpdateManyWithoutVisitationLogNestedInput
 }
 
 export type VisitationLogUncheckedUpdateWithoutPatientInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
+  visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
   courseYearBlock?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -782,10 +935,12 @@ export type VisitationLogUncheckedUpdateWithoutPatientInput = {
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  medicineTransactions?: Prisma.MedicineTransactionUncheckedUpdateManyWithoutVisitationLogNestedInput
 }
 
 export type VisitationLogUncheckedUpdateManyWithoutPatientInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
+  visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
   courseYearBlock?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -802,11 +957,41 @@ export type VisitationLogUncheckedUpdateManyWithoutPatientInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
+
+/**
+ * Count Type VisitationLogCountOutputType
+ */
+
+export type VisitationLogCountOutputType = {
+  medicineTransactions: number
+}
+
+export type VisitationLogCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  medicineTransactions?: boolean | VisitationLogCountOutputTypeCountMedicineTransactionsArgs
+}
+
+/**
+ * VisitationLogCountOutputType without action
+ */
+export type VisitationLogCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the VisitationLogCountOutputType
+   */
+  select?: Prisma.VisitationLogCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * VisitationLogCountOutputType without action
+ */
+export type VisitationLogCountOutputTypeCountMedicineTransactionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.MedicineTransactionWhereInput
+}
 
 
 export type VisitationLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   patientId?: boolean
+  visitorName?: boolean
   visitDate?: boolean
   timeIn?: boolean
   courseYearBlock?: boolean
@@ -821,12 +1006,15 @@ export type VisitationLogSelect<ExtArgs extends runtime.Types.Extensions.Interna
   nod?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.VisitationLog$patientArgs<ExtArgs>
+  medicineTransactions?: boolean | Prisma.VisitationLog$medicineTransactionsArgs<ExtArgs>
+  _count?: boolean | Prisma.VisitationLogCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["visitationLog"]>
 
 export type VisitationLogSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   patientId?: boolean
+  visitorName?: boolean
   visitDate?: boolean
   timeIn?: boolean
   courseYearBlock?: boolean
@@ -841,12 +1029,13 @@ export type VisitationLogSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   nod?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.VisitationLog$patientArgs<ExtArgs>
 }, ExtArgs["result"]["visitationLog"]>
 
 export type VisitationLogSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   patientId?: boolean
+  visitorName?: boolean
   visitDate?: boolean
   timeIn?: boolean
   courseYearBlock?: boolean
@@ -861,12 +1050,13 @@ export type VisitationLogSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   nod?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.VisitationLog$patientArgs<ExtArgs>
 }, ExtArgs["result"]["visitationLog"]>
 
 export type VisitationLogSelectScalar = {
   id?: boolean
   patientId?: boolean
+  visitorName?: boolean
   visitDate?: boolean
   timeIn?: boolean
   courseYearBlock?: boolean
@@ -883,25 +1073,29 @@ export type VisitationLogSelectScalar = {
   updatedAt?: boolean
 }
 
-export type VisitationLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "patientId" | "visitDate" | "timeIn" | "courseYearBlock" | "complaint" | "signature" | "medicineGiven" | "quantity" | "adviserInformed" | "guardianInformed" | "finalEvaluation" | "timeOut" | "nod" | "createdAt" | "updatedAt", ExtArgs["result"]["visitationLog"]>
+export type VisitationLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "patientId" | "visitorName" | "visitDate" | "timeIn" | "courseYearBlock" | "complaint" | "signature" | "medicineGiven" | "quantity" | "adviserInformed" | "guardianInformed" | "finalEvaluation" | "timeOut" | "nod" | "createdAt" | "updatedAt", ExtArgs["result"]["visitationLog"]>
 export type VisitationLogInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.VisitationLog$patientArgs<ExtArgs>
+  medicineTransactions?: boolean | Prisma.VisitationLog$medicineTransactionsArgs<ExtArgs>
+  _count?: boolean | Prisma.VisitationLogCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type VisitationLogIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.VisitationLog$patientArgs<ExtArgs>
 }
 export type VisitationLogIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.VisitationLog$patientArgs<ExtArgs>
 }
 
 export type $VisitationLogPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "VisitationLog"
   objects: {
-    patient: Prisma.$PatientPayload<ExtArgs>
+    patient: Prisma.$PatientPayload<ExtArgs> | null
+    medicineTransactions: Prisma.$MedicineTransactionPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: number
-    patientId: number
+    patientId: number | null
+    visitorName: string | null
     visitDate: Date
     timeIn: string
     courseYearBlock: string | null
@@ -1310,7 +1504,8 @@ readonly fields: VisitationLogFieldRefs;
  */
 export interface Prisma__VisitationLogClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
-  patient<T extends Prisma.PatientDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PatientDefaultArgs<ExtArgs>>): Prisma.Prisma__PatientClient<runtime.Types.Result.GetResult<Prisma.$PatientPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  patient<T extends Prisma.VisitationLog$patientArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.VisitationLog$patientArgs<ExtArgs>>): Prisma.Prisma__PatientClient<runtime.Types.Result.GetResult<Prisma.$PatientPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  medicineTransactions<T extends Prisma.VisitationLog$medicineTransactionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.VisitationLog$medicineTransactionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$MedicineTransactionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1342,6 +1537,7 @@ export interface Prisma__VisitationLogClient<T, Null = never, ExtArgs extends ru
 export interface VisitationLogFieldRefs {
   readonly id: Prisma.FieldRef<"VisitationLog", 'Int'>
   readonly patientId: Prisma.FieldRef<"VisitationLog", 'Int'>
+  readonly visitorName: Prisma.FieldRef<"VisitationLog", 'String'>
   readonly visitDate: Prisma.FieldRef<"VisitationLog", 'DateTime'>
   readonly timeIn: Prisma.FieldRef<"VisitationLog", 'String'>
   readonly courseYearBlock: Prisma.FieldRef<"VisitationLog", 'String'>
@@ -1754,6 +1950,49 @@ export type VisitationLogDeleteManyArgs<ExtArgs extends runtime.Types.Extensions
    * Limit how many VisitationLogs to delete.
    */
   limit?: number
+}
+
+/**
+ * VisitationLog.patient
+ */
+export type VisitationLog$patientArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Patient
+   */
+  select?: Prisma.PatientSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Patient
+   */
+  omit?: Prisma.PatientOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PatientInclude<ExtArgs> | null
+  where?: Prisma.PatientWhereInput
+}
+
+/**
+ * VisitationLog.medicineTransactions
+ */
+export type VisitationLog$medicineTransactionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the MedicineTransaction
+   */
+  select?: Prisma.MedicineTransactionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the MedicineTransaction
+   */
+  omit?: Prisma.MedicineTransactionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.MedicineTransactionInclude<ExtArgs> | null
+  where?: Prisma.MedicineTransactionWhereInput
+  orderBy?: Prisma.MedicineTransactionOrderByWithRelationInput | Prisma.MedicineTransactionOrderByWithRelationInput[]
+  cursor?: Prisma.MedicineTransactionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.MedicineTransactionScalarFieldEnum | Prisma.MedicineTransactionScalarFieldEnum[]
 }
 
 /**

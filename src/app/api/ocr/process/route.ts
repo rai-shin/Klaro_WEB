@@ -4,7 +4,11 @@ import sharp from "sharp";
 import fs from "fs/promises";
 import path from "path";
 import os from "os";
-import { requireApiSession } from "@/lib/auth-guard";
+import {
+  getCurrentSession,
+  requireApiSession,
+} from "@/lib/auth-guard";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -1554,6 +1558,32 @@ export async function POST(
         requestStart
       }ms`
     );
+
+    // ----------------------------------------------
+    // SAVE OCR ACTIVITY
+    // ----------------------------------------------
+
+    try {
+      const session = await getCurrentSession();
+
+      if (session) {
+        await prisma.activityLog.create({
+          data: {
+            type: "OCR",
+            action: "Processed document",
+            details: `Successfully processed an uploaded document. ${selected.tokenCount} words detected with ${selected.quality.toFixed(2)}% OCR quality.`,
+            userId: session.user.id,
+          },
+        });
+      }
+    } catch (activityError) {
+      // Activity logging must not cause a
+      // successful OCR request to fail.
+      console.error(
+        "[Klaro OCR] Failed to save activity:",
+        activityError
+      );
+    }
 
     return NextResponse.json(
       responseData,

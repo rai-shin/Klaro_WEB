@@ -176,15 +176,11 @@ export type IntFilter<$PrismaModel = never> = {
   not?: Prisma.NestedIntFilter<$PrismaModel> | number
 }
 
-export type IntNullableFilter<$PrismaModel = never> = {
-  equals?: number | Prisma.IntFieldRefInput<$PrismaModel> | null
-  in?: number[] | Prisma.ListIntFieldRefInput<$PrismaModel> | null
-  notIn?: number[] | Prisma.ListIntFieldRefInput<$PrismaModel> | null
-  lt?: number | Prisma.IntFieldRefInput<$PrismaModel>
-  lte?: number | Prisma.IntFieldRefInput<$PrismaModel>
-  gt?: number | Prisma.IntFieldRefInput<$PrismaModel>
-  gte?: number | Prisma.IntFieldRefInput<$PrismaModel>
-  not?: Prisma.NestedIntNullableFilter<$PrismaModel> | number | null
+export type EnumActivityTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.ActivityType | Prisma.EnumActivityTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.ActivityType[] | Prisma.ListEnumActivityTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ActivityType[] | Prisma.ListEnumActivityTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumActivityTypeFilter<$PrismaModel> | $Enums.ActivityType
 }
 
 export type IntWithAggregatesFilter<$PrismaModel = never> = {
@@ -203,6 +199,27 @@ export type IntWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedIntFilter<$PrismaModel>
 }
 
+export type EnumActivityTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ActivityType | Prisma.EnumActivityTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.ActivityType[] | Prisma.ListEnumActivityTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ActivityType[] | Prisma.ListEnumActivityTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumActivityTypeWithAggregatesFilter<$PrismaModel> | $Enums.ActivityType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumActivityTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumActivityTypeFilter<$PrismaModel>
+}
+
+export type IntNullableFilter<$PrismaModel = never> = {
+  equals?: number | Prisma.IntFieldRefInput<$PrismaModel> | null
+  in?: number[] | Prisma.ListIntFieldRefInput<$PrismaModel> | null
+  notIn?: number[] | Prisma.ListIntFieldRefInput<$PrismaModel> | null
+  lt?: number | Prisma.IntFieldRefInput<$PrismaModel>
+  lte?: number | Prisma.IntFieldRefInput<$PrismaModel>
+  gt?: number | Prisma.IntFieldRefInput<$PrismaModel>
+  gte?: number | Prisma.IntFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedIntNullableFilter<$PrismaModel> | number | null
+}
+
 export type IntNullableWithAggregatesFilter<$PrismaModel = never> = {
   equals?: number | Prisma.IntFieldRefInput<$PrismaModel> | null
   in?: number[] | Prisma.ListIntFieldRefInput<$PrismaModel> | null
@@ -217,6 +234,23 @@ export type IntNullableWithAggregatesFilter<$PrismaModel = never> = {
   _sum?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _max?: Prisma.NestedIntNullableFilter<$PrismaModel>
+}
+
+export type EnumMedicineTransactionTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.MedicineTransactionType | Prisma.EnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.MedicineTransactionType[] | Prisma.ListEnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.MedicineTransactionType[] | Prisma.ListEnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumMedicineTransactionTypeFilter<$PrismaModel> | $Enums.MedicineTransactionType
+}
+
+export type EnumMedicineTransactionTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.MedicineTransactionType | Prisma.EnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.MedicineTransactionType[] | Prisma.ListEnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.MedicineTransactionType[] | Prisma.ListEnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumMedicineTransactionTypeWithAggregatesFilter<$PrismaModel> | $Enums.MedicineTransactionType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumMedicineTransactionTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumMedicineTransactionTypeFilter<$PrismaModel>
 }
 
 export type FloatNullableFilter<$PrismaModel = never> = {
@@ -437,6 +471,13 @@ export type NestedDateTimeNullableWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedDateTimeNullableFilter<$PrismaModel>
 }
 
+export type NestedEnumActivityTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.ActivityType | Prisma.EnumActivityTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.ActivityType[] | Prisma.ListEnumActivityTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ActivityType[] | Prisma.ListEnumActivityTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumActivityTypeFilter<$PrismaModel> | $Enums.ActivityType
+}
+
 export type NestedIntWithAggregatesFilter<$PrismaModel = never> = {
   equals?: number | Prisma.IntFieldRefInput<$PrismaModel>
   in?: number[] | Prisma.ListIntFieldRefInput<$PrismaModel>
@@ -464,6 +505,16 @@ export type NestedFloatFilter<$PrismaModel = never> = {
   not?: Prisma.NestedFloatFilter<$PrismaModel> | number
 }
 
+export type NestedEnumActivityTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ActivityType | Prisma.EnumActivityTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.ActivityType[] | Prisma.ListEnumActivityTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ActivityType[] | Prisma.ListEnumActivityTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumActivityTypeWithAggregatesFilter<$PrismaModel> | $Enums.ActivityType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumActivityTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumActivityTypeFilter<$PrismaModel>
+}
+
 export type NestedIntNullableWithAggregatesFilter<$PrismaModel = never> = {
   equals?: number | Prisma.IntFieldRefInput<$PrismaModel> | null
   in?: number[] | Prisma.ListIntFieldRefInput<$PrismaModel> | null
@@ -489,6 +540,23 @@ export type NestedFloatNullableFilter<$PrismaModel = never> = {
   gt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
   gte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
   not?: Prisma.NestedFloatNullableFilter<$PrismaModel> | number | null
+}
+
+export type NestedEnumMedicineTransactionTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.MedicineTransactionType | Prisma.EnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.MedicineTransactionType[] | Prisma.ListEnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.MedicineTransactionType[] | Prisma.ListEnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumMedicineTransactionTypeFilter<$PrismaModel> | $Enums.MedicineTransactionType
+}
+
+export type NestedEnumMedicineTransactionTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.MedicineTransactionType | Prisma.EnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.MedicineTransactionType[] | Prisma.ListEnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.MedicineTransactionType[] | Prisma.ListEnumMedicineTransactionTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumMedicineTransactionTypeWithAggregatesFilter<$PrismaModel> | $Enums.MedicineTransactionType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumMedicineTransactionTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumMedicineTransactionTypeFilter<$PrismaModel>
 }
 
 export type NestedFloatNullableWithAggregatesFilter<$PrismaModel = never> = {

@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Pill,
   FileText,
+  Settings,
   LogOut,
   X,
 } from "lucide-react";
@@ -44,6 +45,11 @@ const menuItems = [
     name: "Report",
     href: "/reports",
     icon: FileText,
+  },
+  {
+    name: "Settings",
+    href: "/settings",
+    icon: Settings,
   },
 ];
 
@@ -96,7 +102,7 @@ export default function Sidebar({
           type="button"
           aria-label="Close sidebar"
           onClick={handleClose}
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-40 bg-[#0F172A]/40 backdrop-blur-[2px] lg:hidden"
         />
       )}
 
@@ -114,9 +120,9 @@ export default function Sidebar({
           flex-col
           overflow-hidden
           border-r
-          border-gray-200
+          border-[#E3EBF5]
           bg-white
-          shadow-lg
+          shadow-[0_4px_16px_rgba(15,47,143,0.06)]
           transition-[width,transform,box-shadow]
           duration-300
           ease-[cubic-bezier(0.22,1,0.36,1)]
@@ -132,14 +138,14 @@ export default function Sidebar({
         `}
       >
         {/* LOGO / DASHBOARD LINK */}
-        <div className="flex h-20 shrink-0 items-center border-b border-gray-200 px-4 dark:border-gray-700 lg:justify-center lg:group-hover:justify-start lg:group-hover:px-6">
+        <div className="flex h-20 shrink-0 items-center border-b border-[#E3EBF5] px-4 dark:border-gray-700 lg:justify-center lg:group-hover:justify-start lg:group-hover:px-6">
           {/* COLLAPSED LOGO */}
           <Link
             href="/dashboard"
             onClick={handleClose}
             title="Go to Dashboard"
             aria-label="Klaro Dashboard"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-2xl font-extrabold text-white shadow-md shadow-blue-600/20 transition-all duration-200 hover:scale-105 hover:bg-blue-700 lg:group-hover:hidden"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1E4FD8] text-2xl font-extrabold text-white shadow-md shadow-[#1E4FD8]/20 transition-all duration-200 hover:scale-105 hover:bg-[#1742BA] lg:group-hover:hidden"
           >
             K
           </Link>
@@ -149,12 +155,12 @@ export default function Sidebar({
             href="/dashboard"
             onClick={handleClose}
             title="Go to Dashboard"
-            className="hidden min-w-0 rounded-lg transition-colors hover:opacity-80 lg:group-hover:block lg:group-focus-within:block"
+            className="hidden min-w-0 rounded-lg transition-opacity hover:opacity-80 lg:group-hover:block lg:group-focus-within:block"
           >
-            <h1 className="text-2xl font-bold tracking-tight text-blue-600 dark:text-blue-400">
+            <h1 className="text-2xl font-bold tracking-tight text-[#0F2F8F] dark:text-blue-400">
               Klaro
             </h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-[#64748B] dark:text-gray-400">
               School Clinic
             </p>
           </Link>
@@ -162,10 +168,10 @@ export default function Sidebar({
           {/* MOBILE LOGO */}
           <div className="flex min-w-0 flex-1 items-center justify-between lg:hidden">
             <Link href="/dashboard" onClick={handleClose}>
-              <h1 className="text-2xl font-bold tracking-tight text-blue-600 dark:text-blue-400">
+              <h1 className="text-2xl font-bold tracking-tight text-[#0F2F8F] dark:text-blue-400">
                 Klaro
               </h1>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-[#64748B] dark:text-gray-400">
                 School Clinic
               </p>
             </Link>
@@ -174,7 +180,7 @@ export default function Sidebar({
               type="button"
               onClick={handleClose}
               aria-label="Close menu"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#0F172A] dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
             >
               <X size={20} />
             </button>
@@ -183,7 +189,7 @@ export default function Sidebar({
 
         {/* NAVIGATION */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-6">
-          <p className="mb-4 hidden px-3 text-xs font-semibold uppercase tracking-wider text-gray-400 lg:group-hover:block lg:group-focus-within:block">
+          <p className="mb-4 hidden px-3 text-xs font-semibold uppercase tracking-wider text-[#94A3B8] lg:group-hover:block lg:group-focus-within:block">
             Main Menu
           </p>
 
@@ -217,14 +223,14 @@ export default function Sidebar({
                     lg:group-focus-within:px-3
                     ${
                       active
-                        ? "bg-blue-50 font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-400"
-                        : "text-gray-600 hover:bg-gray-100 hover:text-blue-600 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-blue-400"
+                        ? "bg-[#DCE9FA] font-semibold text-[#0F2F8F] dark:bg-blue-950/60 dark:text-blue-400"
+                        : "text-[#475569] hover:bg-[#F1F5F9] hover:text-[#1E4FD8] dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-blue-400"
                     }
                   `}
                 >
                   {/* ACTIVE INDICATOR */}
                   {active && (
-                    <span className="absolute left-0 top-2 h-8 w-1 rounded-r-full bg-blue-600" />
+                    <span className="absolute left-0 top-2 h-8 w-1 rounded-r-full bg-[#1E4FD8]" />
                   )}
 
                   {/* ICON */}
@@ -238,7 +244,7 @@ export default function Sidebar({
                       justify-center
                       transition-transform
                       duration-200
-                      ${active ? "text-blue-600 dark:text-blue-400" : ""}
+                      ${active ? "text-[#1E4FD8] dark:text-blue-400" : ""}
                     `}
                   >
                     <Icon size={21} strokeWidth={active ? 2.4 : 1.9} />
@@ -274,7 +280,7 @@ export default function Sidebar({
         </nav>
 
         {/* SIDEBAR FOOTER */}
-        <div className="shrink-0 border-t border-gray-200 px-3 py-4 dark:border-gray-700">
+        <div className="shrink-0 border-t border-[#E3EBF5] px-3 py-4 dark:border-gray-700">
           {/* LOGOUT */}
           <button
             type="button"
@@ -290,10 +296,10 @@ export default function Sidebar({
               px-3
               text-sm
               font-medium
-              text-red-600
+              text-[#B42318]
               transition-all
               duration-200
-              hover:bg-red-50
+              hover:bg-[#FDE1DE]
               dark:text-red-400
               dark:hover:bg-red-950/40
               lg:justify-center

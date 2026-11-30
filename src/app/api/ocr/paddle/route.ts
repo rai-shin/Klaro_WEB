@@ -1,5 +1,10 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import {
+  getCurrentSession,
+  requireApiSession,
+} from "@/lib/auth-guard";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +14,9 @@ const PADDLEOCR_URL =
   "http://127.0.0.1:8000/ocr";
 
 export async function POST(request: NextRequest) {
+  const authError = await requireApiSession();
+  if (authError) return authError;
+
   try {
     const formData = await request.formData();
     const file = formData.get("file");
@@ -99,6 +107,32 @@ export async function POST(request: NextRequest) {
           message: detail,
         },
         { status: paddleResponse.status }
+      );
+    }
+
+    // ----------------------------------------------
+    // SAVE PADDLEOCR ACTIVITY
+    // ----------------------------------------------
+
+    try {
+      const session = await getCurrentSession();
+
+      if (session) {
+        await prisma.activityLog.create({
+          data: {
+            type: "OCR",
+            action: "OCR",
+            details: "Successfully processed a document using PaddleOCR.",
+            userId: session.user.id,
+          },
+        });
+      }
+    } catch (activityError) {
+      // Activity logging must not cause successful OCR
+      // processing to fail.
+      console.error(
+        "[Klaro PaddleOCR] Failed to save activity:",
+        activityError
       );
     }
 

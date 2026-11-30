@@ -1,0 +1,1158 @@
+
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import AppLayout from "@/components/AppLayout";
+import {
+  Users,
+  UserMinus,
+  FileCheck,
+  Activity,
+  Stethoscope,
+  TrendingUp,
+  Pill,
+  Package,
+  AlertTriangle,
+  Clock,
+  ScanText,
+  CheckCircle2,
+  FileText,
+  FileSpreadsheet,
+  FileDown,
+  Loader2,
+} from "lucide-react";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+type Period = "week" | "month";
+type Tab = "patients" | "visits" | "medicine" | "ocr";
+
+type ReportData = {
+  period: Period;
+  dateRange: {
+    start: string;
+    end: string;
+  };
+  patients: {
+    total: number;
+    archived: number;
+    newlyRegistered: number;
+    withDocuments: number;
+    withoutDocuments: number;
+    byProgram: {
+      program: string;
+      count: number;
+    }[];
+  };
+  visits: {
+    total: number;
+    dailyAverage: number;
+    byComplaint: {
+      complaint: string;
+      count: number;
+    }[];
+    byDate: {
+      date: string;
+      count: number;
+    }[];
+  };
+  medicine: {
+    totalMedicines: number;
+    totalRemainingStock: number;
+    totalDispensed: number;
+    lowStockBatches: number;
+    expiringBatches: number;
+    usage: {
+      medicine: string;
+      quantity: number;
+    }[];
+  };
+  ocr: {
+    totalProcessed: number;
+    averageConfidence: number;
+    changedDocuments: number;
+    unchangedDocuments: number;
+    statusBreakdown: {
+      status: string;
+      count: number;
+    }[];
+    processingMethods: {
+      method: string;
+      count: number;
+    }[];
+  };
+};
+
+const tabs: {
+  id: Tab;
+  label: string;
+}[] = [
+  { id: "patients", label: "Patients" },
+  { id: "visits", label: "Visits" },
+  { id: "medicine", label: "Medicine" },
+  { id: "ocr", label: "OCR" },
+];
+
+const formatNumber = (value: number) =>
+  new Intl.NumberFormat("en-PH").format(value || 0);
+
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
+const formatMonth = (value: string) =>
+  new Date(value).toLocaleDateString("en-PH", {
+    month: "short",
+    year: "numeric",
+  });
+
+const periodLabel = (period: Period) =>
+  period === "week" ? "This week" : "This month";
+
+function SummaryCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+}: {
+  title: string;
+  value: string | number;
+  subtitle: string;
+  icon: typeof Users;
+}) {
+  return (
+    <div className="min-w-0 rounded-xl border border-[#E3EBF5] bg-white p-[18px] shadow-[0_2px_8px_rgba(15,47,143,0.04)]">
+      <p className="truncate text-[13px] font-semibold text-[#475569]">
+        {title}
+      </p>
+
+      <p className="mt-1 truncate text-[30px] font-extrabold leading-9 tracking-tight text-[#0F2F8F]">
+        {value}
+      </p>
+
+      <p className="truncate text-[13px] text-[#64748B]">
+        {subtitle}
+      </p>
+    </div>
+  );
+}
+
+function ReportPanel({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="min-w-0 rounded-xl border border-[#E3EBF5] bg-white p-5 shadow-[0_2px_8px_rgba(15,47,143,0.04)] sm:p-[22px]">
+      <div className="mb-5">
+        <h2 className="text-[17px] font-bold text-[#0F172A]">
+          {title}
+        </h2>
+
+        {subtitle && (
+          <p className="mt-1 text-[13px] text-[#64748B]">
+            {subtitle}
+          </p>
+        )}
+      </div>
+
+      {children}
+    </section>
+  );
+}
+
+function HorizontalBars({
+  items,
+  labelKey,
+  valueKey,
+  color = "bg-[#1E4FD8]",
+}: {
+  items: Record<string, string | number>[];
+  labelKey: string;
+  valueKey: string;
+  color?: string;
+}) {
+  const maximum = Math.max(
+    1,
+    ...items.map((item) => Number(item[valueKey]) || 0)
+  );
+
+  if (!items.length) {
+    return (
+      <div className="flex min-h-40 items-center justify-center text-sm text-[#64748B]">
+        No data available for this period.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {items.map((item, index) => {
+        const value = Number(item[valueKey]) || 0;
+        const percentage = (value / maximum) * 100;
+
+        return (
+          <div key={`${String(item[labelKey])}-${index}`}>
+            <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+              <span className="min-w-0 truncate text-[#0F172A]">
+                {String(item[labelKey])}
+              </span>
+
+              <span className="shrink-0 font-bold text-[#0F172A]">
+                {formatNumber(value)}
+              </span>
+            </div>
+
+            <div className="h-[10px] overflow-hidden rounded-full bg-[#E8F0F9]">
+              <div
+                className={`h-full rounded-full ${color} transition-all duration-500`}
+                style={{ width: `${percentage}%` }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function StatusBadge({
+  label,
+  type = "blue",
+}: {
+  label: string;
+  type?: "green" | "yellow" | "red" | "blue";
+}) {
+  const styles = {
+    green: "bg-[#DDF3E6] text-[#1B6B3D]",
+    yellow: "bg-[#FEF3C7] text-[#7A5200]",
+    red: "bg-[#FDE1DE] text-[#A1271B]",
+    blue: "bg-[#DCE9FA] text-[#0F2F8F]",
+  };
+
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${styles[type]}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+function DataTable({
+  headers,
+  rows,
+  emptyMessage = "No records found for this period.",
+}: {
+  headers: string[];
+  rows: React.ReactNode[][];
+  emptyMessage?: string;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[430px] border-collapse text-left text-sm">
+        <thead>
+          <tr className="text-[12px] tracking-wide text-[#475569]">
+            {headers.map((header) => (
+              <th
+                key={header}
+                className="px-2 py-3 font-semibold sm:px-3"
+              >
+                {header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {rows.length > 0 ? (
+            rows.map((row, index) => (
+              <tr
+                key={index}
+                className="border-t border-[#EDF1F6]"
+              >
+                {row.map((cell, cellIndex) => (
+                  <td
+                    key={cellIndex}
+                    className="px-2 py-3 text-[#0F172A] sm:px-3"
+                  >
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td
+                colSpan={headers.length}
+                className="px-3 py-12 text-center text-sm text-[#64748B]"
+              >
+                {emptyMessage}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function ReportsPage() {
+  const [activeTab, setActiveTab] = useState<Tab>("patients");
+  const [period, setPeriod] = useState<Period>("month");
+  const [data, setData] = useState<ReportData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const fetchReports = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`/api/reports?period=${period}`, {
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+
+        throw new Error(
+          result?.message || `Unable to load reports (${response.status}).`
+        );
+      }
+
+      const result: ReportData = await response.json();
+      setData(result);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while loading reports."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [period]);
+
+  useEffect(() => {
+    fetchReports();
+  }, [fetchReports]);
+
+  const reportTitle =
+    tabs.find((tab) => tab.id === activeTab)?.label || "Reports";
+
+  const exportRows = useMemo(() => {
+    if (!data) return [];
+
+    if (activeTab === "patients") {
+      return [
+        ["Metric", "Value"],
+        ["Registered active patients", data.patients.total],
+        ["Archived patients", data.patients.archived],
+        ["Newly registered", data.patients.newlyRegistered],
+        ["With active documents", data.patients.withDocuments],
+        ["Without active documents", data.patients.withoutDocuments],
+        [],
+        ["Program", "Patients"],
+        ...data.patients.byProgram.map((item) => [
+          item.program,
+          item.count,
+        ]),
+      ];
+    }
+
+    if (activeTab === "visits") {
+      return [
+        ["Metric", "Value"],
+        ["Total visits", data.visits.total],
+        ["Daily average", data.visits.dailyAverage],
+        [],
+        ["Complaint", "Visits"],
+        ...data.visits.byComplaint.map((item) => [
+          item.complaint,
+          item.count,
+        ]),
+        [],
+        ["Date", "Visits"],
+        ...data.visits.byDate.map((item) => [
+          formatDate(item.date),
+          item.count,
+        ]),
+      ];
+    }
+
+    if (activeTab === "medicine") {
+      return [
+        ["Metric", "Value"],
+        ["Total medicines", data.medicine.totalMedicines],
+        ["Units dispensed", data.medicine.totalDispensed],
+        ["Remaining stock", data.medicine.totalRemainingStock],
+        ["Low-stock batches", data.medicine.lowStockBatches],
+        ["Expiring batches", data.medicine.expiringBatches],
+        [],
+        ["Medicine", "Units dispensed"],
+        ...data.medicine.usage.map((item) => [
+          item.medicine,
+          item.quantity,
+        ]),
+      ];
+    }
+
+    return [
+      ["Metric", "Value"],
+      ["Documents processed", data.ocr.totalProcessed],
+      ["Average confidence", `${data.ocr.averageConfidence}%`],
+      ["Documents with text changes", data.ocr.changedDocuments],
+      ["Documents with unchanged text", data.ocr.unchangedDocuments],
+      [],
+      ["OCR status", "Documents"],
+      ...data.ocr.statusBreakdown.map((item) => [
+        item.status,
+        item.count,
+      ]),
+      [],
+      ["Processing method", "Documents"],
+      ...data.ocr.processingMethods.map((item) => [
+        item.method,
+        item.count,
+      ]),
+    ];
+  }, [activeTab, data]);
+
+  // LOG REPORT EXPORT ACTIVITY
+
+  async function logReportExport(format: "Excel" | "PDF") {
+    try {
+      const response = await fetch("/api/activity/export", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          format,
+          resource: "Report",
+        }),
+      });
+
+      if (!response.ok) {
+        console.error(
+          "[Klaro Export] Failed to save report export activity."
+        );
+      }
+    } catch (error) {
+      console.error(
+        "[Klaro Export] Report activity logging error:",
+        error
+      );
+    }
+  }
+
+  // EXPORT TO EXCEL
+
+  const exportExcel = async () => {
+    if (!data) return;
+
+    try {
+      const worksheet = XLSX.utils.aoa_to_sheet([
+        [`Klaro ${reportTitle} Report`],
+        [`Period: ${periodLabel(period)}`],
+        [
+          `Date range: ${formatDate(data.dateRange.start)} - ${formatDate(data.dateRange.end)}`,
+        ],
+        [],
+        ...exportRows,
+      ]);
+
+      worksheet["!cols"] = [{ wch: 34 }, { wch: 24 }];
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, reportTitle);
+
+      XLSX.writeFile(
+        workbook,
+        `Klaro-${activeTab}-Report-${period}.xlsx`
+      );
+
+      await logReportExport("Excel");
+    } catch (error) {
+      console.error(
+        "[Klaro Export] Report Excel export failed:",
+        error
+      );
+
+      alert("Unable to export the report to Excel.");
+    }
+  };
+
+  // EXPORT TO PDF
+
+  const exportPDF = async () => {
+    if (!data) return;
+
+    try {
+      const pdf = new jsPDF();
+
+      pdf.setFontSize(19);
+      pdf.setTextColor(15, 47, 143);
+      pdf.text("Reports", 14, 19);
+
+      pdf.setFontSize(13);
+      pdf.setTextColor(35, 45, 65);
+      pdf.text(`${reportTitle} Report`, 14, 29);
+
+      pdf.setFontSize(9);
+      pdf.setTextColor(100, 110, 125);
+      pdf.text(
+        `${periodLabel(period)} | ${formatDate(data.dateRange.start)} - ${formatDate(data.dateRange.end)}`,
+        14,
+        37
+      );
+
+      const body = exportRows
+        .filter((row) => row.length === 2)
+        .map((row) => [String(row[0]), String(row[1])]);
+
+      autoTable(pdf, {
+        startY: 44,
+        head: [["Report details", "Value"]],
+        body,
+        theme: "grid",
+        headStyles: {
+          fillColor: [30, 79, 216],
+        },
+        styles: {
+          fontSize: 9,
+          cellPadding: 3,
+        },
+        margin: { left: 14, right: 14 },
+      });
+
+      pdf.save(`Klaro-${activeTab}-Report-${period}.pdf`);
+
+      await logReportExport("PDF");
+    } catch (error) {
+      console.error(
+        "[Klaro Export] Report PDF export failed:",
+        error
+      );
+
+      alert("Unable to export the report to PDF.");
+    }
+  };
+
+  const patientCards = data
+    ? [
+        {
+          title: "Registered",
+          value: formatNumber(data.patients.total),
+          subtitle: "active patients",
+          icon: Users,
+        },
+        {
+          title: "With health record",
+          value: formatNumber(data.patients.withDocuments),
+          subtitle: "scanned",
+          icon: FileCheck,
+        },
+        {
+          title: "Missing record",
+          value: formatNumber(data.patients.withoutDocuments),
+          subtitle: "to scan",
+          icon: UserMinus,
+        },
+        {
+          title: "Archived",
+          value: formatNumber(data.patients.archived),
+          subtitle: "restorable",
+          icon: Users,
+        },
+      ]
+    : [];
+
+  const visitCards = data
+    ? [
+        {
+          title: "Total visits",
+          value: formatNumber(data.visits.total),
+          subtitle: period === "week" ? "this week" : "this month",
+          icon: Stethoscope,
+        },
+        {
+          title: "Daily average",
+          value: data.visits.dailyAverage.toFixed(2),
+          subtitle: "visits per calendar day",
+          icon: TrendingUp,
+        },
+        {
+          title: "Top complaint",
+          value: data.visits.byComplaint[0]?.complaint || "—",
+          subtitle: data.visits.byComplaint[0]
+            ? `${formatNumber(data.visits.byComplaint[0].count)} visits`
+            : "No complaint data",
+          icon: Activity,
+        },
+        {
+          title: "Complaint types",
+          value: formatNumber(data.visits.byComplaint.length),
+          subtitle: "recorded complaint categories",
+          icon: FileText,
+        },
+      ]
+    : [];
+
+  const visitTopComplaint = data?.visits.byComplaint[0]?.complaint;
+
+  const medicineCards = data
+    ? [
+        {
+          title: "Units dispensed",
+          value: formatNumber(data.medicine.totalDispensed),
+          subtitle: period === "week" ? "this week" : "this month",
+          icon: Pill,
+        },
+        {
+          title: "Low stock",
+          value: formatNumber(data.medicine.lowStockBatches),
+          subtitle: "batches below stock threshold",
+          icon: AlertTriangle,
+        },
+        {
+          title: "Expiring in 30 days",
+          value: formatNumber(data.medicine.expiringBatches),
+          subtitle: "batches to check",
+          icon: Clock,
+        },
+        {
+          title: "Most used",
+          value: data.medicine.usage[0]?.medicine || "—",
+          subtitle: data.medicine.usage[0]
+            ? `${formatNumber(data.medicine.usage[0].quantity)} units`
+            : "No dispensing data",
+          icon: Package,
+        },
+      ]
+    : [];
+
+  const ocrCards = data
+    ? [
+        {
+          title: "Documents processed",
+          value: formatNumber(data.ocr.totalProcessed),
+          subtitle: period === "week" ? "this week" : "this month",
+          icon: ScanText,
+        },
+        {
+          title: "Average confidence",
+          value: `${data.ocr.averageConfidence.toFixed(2)}%`,
+          subtitle: "average OCR confidence",
+          icon: TrendingUp,
+        },
+        {
+          title: "Text changed",
+          value: formatNumber(data.ocr.changedDocuments),
+          subtitle: "original and corrected text differ",
+          icon: CheckCircle2,
+        },
+        {
+          title: "Text unchanged",
+          value: formatNumber(data.ocr.unchangedDocuments),
+          subtitle: "original and corrected text match",
+          icon: FileCheck,
+        },
+      ]
+    : [];
+
+  const cards =
+    activeTab === "patients"
+      ? patientCards
+      : activeTab === "visits"
+        ? visitCards
+        : activeTab === "medicine"
+          ? medicineCards
+          : ocrCards;
+
+  const monthText = data ? formatMonth(data.dateRange.start) : "";
+
+  return (
+    <AppLayout>
+      <div className="min-h-screen bg-[#F7F9FC] px-4 py-7 sm:px-6 sm:py-8 lg:px-8">
+        <div className="mx-auto max-w-[1500px] space-y-5">
+          {/* HEADER */}
+
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+            <div>
+              <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-[#0F2F8F]">
+                Reports
+              </h1>
+
+              <p className="mt-1 text-[15px] text-[#4A607D]">
+                Review clinic activity and export it for your records.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label htmlFor="report-period" className="sr-only">
+                Date range
+              </label>
+
+              <select
+                id="report-period"
+                value={period}
+                onChange={(event) =>
+                  setPeriod(event.target.value as Period)
+                }
+                className="h-11 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC]"
+              >
+                <option value="week">This week</option>
+                <option value="month">This month</option>
+              </select>
+
+              <button
+                type="button"
+                onClick={exportExcel}
+                disabled={!data || loading}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#C5D5E8] bg-white px-4 text-sm font-semibold text-[#0F2F8F] transition hover:bg-[#F1F6FC] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FileSpreadsheet size={17} />
+                Export Excel
+              </button>
+
+              <button
+                type="button"
+                onClick={exportPDF}
+                disabled={!data || loading}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-4 text-sm font-semibold text-white shadow-[0_2px_6px_rgba(30,79,216,0.28)] transition hover:bg-[#1944C5] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FileDown size={17} />
+                Export {activeTab === "patients" ? "Patients" : reportTitle} PDF
+              </button>
+            </div>
+          </div>
+
+          {/* TABS */}
+
+          <div
+            role="tablist"
+            aria-label="Report categories"
+            className="flex w-fit max-w-full gap-1.5 overflow-x-auto rounded-[10px] border border-[#E1E7EF] bg-white p-1.5"
+          >
+            {tabs.map((tab) => {
+              const selected = activeTab === tab.id;
+
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`h-[42px] shrink-0 rounded-lg border-0 px-[18px] text-sm font-bold transition ${
+                    selected
+                      ? "bg-[#1E4FD8] text-white"
+                      : "bg-transparent text-[#334155] hover:bg-[#F1F5F9]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* LOADING */}
+
+          {loading && (
+            <div className="flex min-h-[350px] flex-col items-center justify-center gap-3">
+              <Loader2
+                size={34}
+                className="animate-spin text-[#1E4FD8]"
+              />
+
+              <p className="text-sm text-[#64748B]">
+                Loading {reportTitle.toLowerCase()} report...
+              </p>
+            </div>
+          )}
+
+          {/* ERROR */}
+
+          {!loading && error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-7 text-center">
+              <AlertTriangle
+                size={30}
+                className="mx-auto mb-3 text-red-500"
+              />
+
+              <h2 className="font-semibold text-red-800">
+                Unable to load reports
+              </h2>
+
+              <p className="mt-1 text-sm text-red-700">
+                {error}
+              </p>
+
+              <button
+                type="button"
+                onClick={fetchReports}
+                className="mt-4 rounded-lg bg-[#1E4FD8] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1944C5]"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {/* REPORT CONTENT */}
+
+          {!loading && !error && data && (
+            <>
+              {/* SUMMARY CARDS */}
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+                {cards.map((card) => (
+                  <SummaryCard key={card.title} {...card} />
+                ))}
+              </div>
+
+              {/* PATIENTS */}
+
+              {activeTab === "patients" && (
+                <div className="flex flex-wrap gap-4">
+                  <div className="min-w-0 flex-[1_1_380px]">
+                    <ReportPanel
+                      title="Patients by program"
+                      subtitle={`${periodLabel(period)} · ${monthText}`}
+                    >
+                      <HorizontalBars
+                        items={data.patients.byProgram}
+                        labelKey="program"
+                        valueKey="count"
+                      />
+                    </ReportPanel>
+                  </div>
+
+                  <div className="min-w-0 flex-[2_1_460px]">
+                    <ReportPanel title="Registered patients">
+                      <DataTable
+                        headers={[
+                          "Program",
+                          "Patients",
+                          "Share",
+                          "Records",
+                        ]}
+                        rows={data.patients.byProgram.map((item) => {
+                          const share =
+                            data.patients.total > 0
+                              ? Math.round(
+                                  (item.count / data.patients.total) * 100
+                                )
+                              : 0;
+
+                          return [
+                            <span
+                              className="font-semibold"
+                              key="program"
+                            >
+                              {item.program}
+                            </span>,
+                            formatNumber(item.count),
+                            `${share}%`,
+                            <StatusBadge
+                              key="status"
+                              label="Complete"
+                              type="green"
+                            />,
+                          ];
+                        })}
+                      />
+                    </ReportPanel>
+                  </div>
+                </div>
+              )}
+
+              {/* VISITS */}
+
+              {activeTab === "visits" && (
+                <div className="flex flex-wrap gap-4">
+                  <div className="min-w-0 flex-[1_1_380px]">
+                    <ReportPanel
+                      title="Visits by complaint"
+                      subtitle={`${periodLabel(period)} · ${monthText}`}
+                    >
+                      <HorizontalBars
+                        items={data.visits.byComplaint}
+                        labelKey="complaint"
+                        valueKey="count"
+                      />
+                    </ReportPanel>
+                  </div>
+
+                  <div className="min-w-0 flex-[2_1_460px]">
+                    <ReportPanel
+                      title="Complaint breakdown"
+                      subtitle="Visits grouped by recorded complaint"
+                    >
+                      <DataTable
+                        headers={[
+                          "Complaint",
+                          "Visits",
+                          "Share",
+                          "Trend",
+                        ]}
+                        rows={data.visits.byComplaint.map((item) => {
+                          const share =
+                            data.visits.total > 0
+                              ? Math.round(
+                                  (item.count / data.visits.total) * 100
+                                )
+                              : 0;
+
+                          return [
+                            <span
+                              className="font-semibold"
+                              key="complaint"
+                            >
+                              {item.complaint}
+                            </span>,
+                            formatNumber(item.count),
+                            `${share}%`,
+                            <StatusBadge
+                              key="trend"
+                              label="Recorded"
+                              type="blue"
+                            />,
+                          ];
+                        })}
+                      />
+
+                      {visitTopComplaint && (
+                        <p className="mt-3 text-xs text-[#64748B]">
+                          Most frequent complaint: {visitTopComplaint}.
+                          Trend direction is not calculated from the
+                          available data.
+                        </p>
+                      )}
+                    </ReportPanel>
+                  </div>
+                </div>
+              )}
+
+              {/* MEDICINE */}
+
+              {activeTab === "medicine" && (
+                <div className="flex flex-wrap gap-4">
+                  <div className="min-w-0 flex-[1_1_380px]">
+                    <ReportPanel
+                      title="Stock used by medicine"
+                      subtitle={`${periodLabel(period)} · ${monthText}`}
+                    >
+                      <HorizontalBars
+                        items={data.medicine.usage}
+                        labelKey="medicine"
+                        valueKey="quantity"
+                        color="bg-[#218779]"
+                      />
+                    </ReportPanel>
+                  </div>
+
+                  <div className="min-w-0 flex-[2_1_460px]">
+                    <ReportPanel
+                      title="Medicine usage"
+                      subtitle="Dispensed quantities during the selected period"
+                    >
+                      <DataTable
+                        headers={["Medicine", "Used"]}
+                        rows={data.medicine.usage.map((item) => [
+                          <span
+                            className="font-semibold"
+                            key="medicine"
+                          >
+                            {item.medicine}
+                          </span>,
+                          formatNumber(item.quantity),
+                        ])}
+                      />
+
+                      <div className="mt-4 grid grid-cols-2 gap-3">
+                        <div className="rounded-lg bg-[#F7F9FC] p-3">
+                          <p className="text-xs text-[#64748B]">
+                            Remaining inventory
+                          </p>
+
+                          <p className="mt-1 text-xl font-bold text-[#0F2F8F]">
+                            {formatNumber(
+                              data.medicine.totalRemainingStock
+                            )}
+                          </p>
+                        </div>
+
+                        <div className="rounded-lg bg-[#F7F9FC] p-3">
+                          <p className="text-xs text-[#64748B]">
+                            Medicines in inventory
+                          </p>
+
+                          <p className="mt-1 text-xl font-bold text-[#0F2F8F]">
+                            {formatNumber(data.medicine.totalMedicines)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <p className="mt-3 text-xs text-[#64748B]">
+                        Stock status by individual medicine is not included
+                        in the current Reports API.
+                      </p>
+                    </ReportPanel>
+                  </div>
+                </div>
+              )}
+
+              {/* OCR */}
+
+              {activeTab === "ocr" && (
+                <div className="flex flex-wrap gap-4">
+                  <div className="min-w-0 flex-[1_1_380px]">
+                    <ReportPanel
+                      title="OCR result status"
+                      subtitle={`${periodLabel(period)} · ${monthText}`}
+                    >
+                      <HorizontalBars
+                        items={data.ocr.statusBreakdown}
+                        labelKey="status"
+                        valueKey="count"
+                        color="bg-[#218779]"
+                      />
+
+                      <div className="mt-6 border-t border-[#E3EBF5] pt-4">
+                        <h3 className="mb-4 text-sm font-semibold text-[#0F172A]">
+                          Original vs. corrected text
+                        </h3>
+
+                        <div className="space-y-4">
+                          <div>
+                            <div className="mb-1 flex justify-between text-sm">
+                              <span className="text-[#64748B]">
+                                Text changed
+                              </span>
+
+                              <strong className="text-[#0F172A]">
+                                {formatNumber(data.ocr.changedDocuments)}
+                              </strong>
+                            </div>
+
+                            <div className="h-2.5 overflow-hidden rounded-full bg-[#E8F0F9]">
+                              <div
+                                className="h-full rounded-full bg-[#218779]"
+                                style={{
+                                  width: `${
+                                    data.ocr.totalProcessed > 0
+                                      ? (data.ocr.changedDocuments /
+                                          data.ocr.totalProcessed) *
+                                        100
+                                      : 0
+                                  }%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <div className="mb-1 flex justify-between text-sm">
+                              <span className="text-[#64748B]">
+                                Text unchanged
+                              </span>
+
+                              <strong className="text-[#0F172A]">
+                                {formatNumber(data.ocr.unchangedDocuments)}
+                              </strong>
+                            </div>
+
+                            <div className="h-2.5 overflow-hidden rounded-full bg-[#E8F0F9]">
+                              <div
+                                className="h-full rounded-full bg-[#1E4FD8]"
+                                style={{
+                                  width: `${
+                                    data.ocr.totalProcessed > 0
+                                      ? (data.ocr.unchangedDocuments /
+                                          data.ocr.totalProcessed) *
+                                        100
+                                      : 0
+                                  }%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </ReportPanel>
+                  </div>
+
+                  <div className="min-w-0 flex-[2_1_460px]">
+                    <ReportPanel
+                      title="Documents scanned"
+                      subtitle="OCR documents grouped by processing method"
+                    >
+                      <DataTable
+                        headers={[
+                          "Processing method",
+                          "Documents",
+                          "Result",
+                        ]}
+                        rows={data.ocr.processingMethods.map((item) => [
+                          <span
+                            className="font-semibold"
+                            key="method"
+                          >
+                            {item.method}
+                          </span>,
+                          formatNumber(item.count),
+                          <StatusBadge
+                            key="result"
+                            label="Processed"
+                            type="green"
+                          />,
+                        ])}
+                      />
+
+                      <div className="mt-5 rounded-lg bg-[#F7F9FC] p-4">
+                        <p className="text-sm font-medium text-[#64748B]">
+                          Average OCR confidence
+                        </p>
+
+                        <p className="mt-1 text-3xl font-bold text-[#0F2F8F]">
+                          {data.ocr.averageConfidence.toFixed(2)}%
+                        </p>
+                      </div>
+
+                      <p className="mt-3 text-xs text-[#64748B]">
+                        Word-level confidence categories and manual review
+                        counts are not available in the currently saved
+                        report data.
+                      </p>
+                    </ReportPanel>
+                  </div>
+                </div>
+              )}
+
+              {/* FOOTER */}
+
+              <div className="flex flex-col justify-between gap-2 border-t border-[#E1E7EF] pt-4 text-xs text-[#8290A5] sm:flex-row">
+                <p>Klaro Clinic Records Management System</p>
+
+                <p>
+                  Report generated:{" "}
+                  {new Date().toLocaleString("en-PH")}
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </AppLayout>
+  );
+}

@@ -9,39 +9,42 @@ export async function GET(request: NextRequest) {
 
   try {
     const search = request.nextUrl.searchParams.get("search")?.trim() || "";
+    const archived = request.nextUrl.searchParams.get("archived") === "true";
 
     const patients = await prisma.patient.findMany({
-      where: search
-        ? {
-            OR: [
-              {
-                studentId: {
-                  contains: search,
-                  mode: "insensitive",
+      where: {
+        isArchived: archived,
+        ...(search
+          ? {
+              OR: [
+                {
+                  studentId: {
+                    contains: search,
+                    mode: "insensitive",
+                  },
                 },
-              },
-              {
-                firstName: {
-                  contains: search,
-                  mode: "insensitive",
+                {
+                  firstName: {
+                    contains: search,
+                    mode: "insensitive",
+                  },
                 },
-              },
-              {
-                middleName: {
-                  contains: search,
-                  mode: "insensitive",
+                {
+                  middleName: {
+                    contains: search,
+                    mode: "insensitive",
+                  },
                 },
-              },
-              {
-                lastName: {
-                  contains: search,
-                  mode: "insensitive",
+                {
+                  lastName: {
+                    contains: search,
+                    mode: "insensitive",
+                  },
                 },
-              },
-            ],
-          }
-        : undefined,
-
+              ],
+            }
+          : {}),
+      },
       orderBy: {
         createdAt: "desc",
       },
@@ -79,6 +82,7 @@ export async function POST(request: Request) {
       section,
       contactNumber,
       address,
+      program,
     } = body;
 
     if (!studentId || !firstName || !lastName) {
@@ -122,6 +126,7 @@ export async function POST(request: Request) {
         section: section || null,
         contactNumber: contactNumber || null,
         address: address || null,
+        program: program || null,
       },
     });
 

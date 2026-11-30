@@ -29,24 +29,29 @@ export type AggregateDocument = {
 export type DocumentAvgAggregateOutputType = {
   id: number | null
   patientId: number | null
+  folderId: number | null
   fileSize: number | null
 }
 
 export type DocumentSumAggregateOutputType = {
   id: number | null
   patientId: number | null
+  folderId: number | null
   fileSize: number | null
 }
 
 export type DocumentMinAggregateOutputType = {
   id: number | null
   patientId: number | null
+  folderId: number | null
   fileName: string | null
   fileType: string | null
   fileSize: number | null
   filePath: string | null
   documentType: string | null
   processingMethod: string | null
+  isArchived: boolean | null
+  archivedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -54,12 +59,15 @@ export type DocumentMinAggregateOutputType = {
 export type DocumentMaxAggregateOutputType = {
   id: number | null
   patientId: number | null
+  folderId: number | null
   fileName: string | null
   fileType: string | null
   fileSize: number | null
   filePath: string | null
   documentType: string | null
   processingMethod: string | null
+  isArchived: boolean | null
+  archivedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -67,12 +75,15 @@ export type DocumentMaxAggregateOutputType = {
 export type DocumentCountAggregateOutputType = {
   id: number
   patientId: number
+  folderId: number
   fileName: number
   fileType: number
   fileSize: number
   filePath: number
   documentType: number
   processingMethod: number
+  isArchived: number
+  archivedAt: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -82,24 +93,29 @@ export type DocumentCountAggregateOutputType = {
 export type DocumentAvgAggregateInputType = {
   id?: true
   patientId?: true
+  folderId?: true
   fileSize?: true
 }
 
 export type DocumentSumAggregateInputType = {
   id?: true
   patientId?: true
+  folderId?: true
   fileSize?: true
 }
 
 export type DocumentMinAggregateInputType = {
   id?: true
   patientId?: true
+  folderId?: true
   fileName?: true
   fileType?: true
   fileSize?: true
   filePath?: true
   documentType?: true
   processingMethod?: true
+  isArchived?: true
+  archivedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -107,12 +123,15 @@ export type DocumentMinAggregateInputType = {
 export type DocumentMaxAggregateInputType = {
   id?: true
   patientId?: true
+  folderId?: true
   fileName?: true
   fileType?: true
   fileSize?: true
   filePath?: true
   documentType?: true
   processingMethod?: true
+  isArchived?: true
+  archivedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -120,12 +139,15 @@ export type DocumentMaxAggregateInputType = {
 export type DocumentCountAggregateInputType = {
   id?: true
   patientId?: true
+  folderId?: true
   fileName?: true
   fileType?: true
   fileSize?: true
   filePath?: true
   documentType?: true
   processingMethod?: true
+  isArchived?: true
+  archivedAt?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -219,13 +241,16 @@ export type DocumentGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 
 export type DocumentGroupByOutputType = {
   id: number
-  patientId: number
+  patientId: number | null
+  folderId: number | null
   fileName: string
   fileType: string
   fileSize: number | null
   filePath: string | null
   documentType: string | null
   processingMethod: string | null
+  isArchived: boolean
+  archivedAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: DocumentCountAggregateOutputType | null
@@ -255,32 +280,40 @@ export type DocumentWhereInput = {
   OR?: Prisma.DocumentWhereInput[]
   NOT?: Prisma.DocumentWhereInput | Prisma.DocumentWhereInput[]
   id?: Prisma.IntFilter<"Document"> | number
-  patientId?: Prisma.IntFilter<"Document"> | number
+  patientId?: Prisma.IntNullableFilter<"Document"> | number | null
+  folderId?: Prisma.IntNullableFilter<"Document"> | number | null
   fileName?: Prisma.StringFilter<"Document"> | string
   fileType?: Prisma.StringFilter<"Document"> | string
   fileSize?: Prisma.IntNullableFilter<"Document"> | number | null
   filePath?: Prisma.StringNullableFilter<"Document"> | string | null
   documentType?: Prisma.StringNullableFilter<"Document"> | string | null
   processingMethod?: Prisma.StringNullableFilter<"Document"> | string | null
+  isArchived?: Prisma.BoolFilter<"Document"> | boolean
+  archivedAt?: Prisma.DateTimeNullableFilter<"Document"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   ocrResult?: Prisma.XOR<Prisma.OCRResultNullableScalarRelationFilter, Prisma.OCRResultWhereInput> | null
-  patient?: Prisma.XOR<Prisma.PatientScalarRelationFilter, Prisma.PatientWhereInput>
+  patient?: Prisma.XOR<Prisma.PatientNullableScalarRelationFilter, Prisma.PatientWhereInput> | null
+  folder?: Prisma.XOR<Prisma.ClinicFolderNullableScalarRelationFilter, Prisma.ClinicFolderWhereInput> | null
 }
 
 export type DocumentOrderByWithRelationInput = {
   id?: Prisma.SortOrder
-  patientId?: Prisma.SortOrder
+  patientId?: Prisma.SortOrderInput | Prisma.SortOrder
+  folderId?: Prisma.SortOrderInput | Prisma.SortOrder
   fileName?: Prisma.SortOrder
   fileType?: Prisma.SortOrder
   fileSize?: Prisma.SortOrderInput | Prisma.SortOrder
   filePath?: Prisma.SortOrderInput | Prisma.SortOrder
   documentType?: Prisma.SortOrderInput | Prisma.SortOrder
   processingMethod?: Prisma.SortOrderInput | Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   ocrResult?: Prisma.OCRResultOrderByWithRelationInput
   patient?: Prisma.PatientOrderByWithRelationInput
+  folder?: Prisma.ClinicFolderOrderByWithRelationInput
 }
 
 export type DocumentWhereUniqueInput = Prisma.AtLeast<{
@@ -288,28 +321,35 @@ export type DocumentWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.DocumentWhereInput | Prisma.DocumentWhereInput[]
   OR?: Prisma.DocumentWhereInput[]
   NOT?: Prisma.DocumentWhereInput | Prisma.DocumentWhereInput[]
-  patientId?: Prisma.IntFilter<"Document"> | number
+  patientId?: Prisma.IntNullableFilter<"Document"> | number | null
+  folderId?: Prisma.IntNullableFilter<"Document"> | number | null
   fileName?: Prisma.StringFilter<"Document"> | string
   fileType?: Prisma.StringFilter<"Document"> | string
   fileSize?: Prisma.IntNullableFilter<"Document"> | number | null
   filePath?: Prisma.StringNullableFilter<"Document"> | string | null
   documentType?: Prisma.StringNullableFilter<"Document"> | string | null
   processingMethod?: Prisma.StringNullableFilter<"Document"> | string | null
+  isArchived?: Prisma.BoolFilter<"Document"> | boolean
+  archivedAt?: Prisma.DateTimeNullableFilter<"Document"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   ocrResult?: Prisma.XOR<Prisma.OCRResultNullableScalarRelationFilter, Prisma.OCRResultWhereInput> | null
-  patient?: Prisma.XOR<Prisma.PatientScalarRelationFilter, Prisma.PatientWhereInput>
+  patient?: Prisma.XOR<Prisma.PatientNullableScalarRelationFilter, Prisma.PatientWhereInput> | null
+  folder?: Prisma.XOR<Prisma.ClinicFolderNullableScalarRelationFilter, Prisma.ClinicFolderWhereInput> | null
 }, "id">
 
 export type DocumentOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
-  patientId?: Prisma.SortOrder
+  patientId?: Prisma.SortOrderInput | Prisma.SortOrder
+  folderId?: Prisma.SortOrderInput | Prisma.SortOrder
   fileName?: Prisma.SortOrder
   fileType?: Prisma.SortOrder
   fileSize?: Prisma.SortOrderInput | Prisma.SortOrder
   filePath?: Prisma.SortOrderInput | Prisma.SortOrder
   documentType?: Prisma.SortOrderInput | Prisma.SortOrder
   processingMethod?: Prisma.SortOrderInput | Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.DocumentCountOrderByAggregateInput
@@ -324,13 +364,16 @@ export type DocumentScalarWhereWithAggregatesInput = {
   OR?: Prisma.DocumentScalarWhereWithAggregatesInput[]
   NOT?: Prisma.DocumentScalarWhereWithAggregatesInput | Prisma.DocumentScalarWhereWithAggregatesInput[]
   id?: Prisma.IntWithAggregatesFilter<"Document"> | number
-  patientId?: Prisma.IntWithAggregatesFilter<"Document"> | number
+  patientId?: Prisma.IntNullableWithAggregatesFilter<"Document"> | number | null
+  folderId?: Prisma.IntNullableWithAggregatesFilter<"Document"> | number | null
   fileName?: Prisma.StringWithAggregatesFilter<"Document"> | string
   fileType?: Prisma.StringWithAggregatesFilter<"Document"> | string
   fileSize?: Prisma.IntNullableWithAggregatesFilter<"Document"> | number | null
   filePath?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
   documentType?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
   processingMethod?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
+  isArchived?: Prisma.BoolWithAggregatesFilter<"Document"> | boolean
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Document"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Document"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Document"> | Date | string
 }
@@ -342,21 +385,27 @@ export type DocumentCreateInput = {
   filePath?: string | null
   documentType?: string | null
   processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   ocrResult?: Prisma.OCRResultCreateNestedOneWithoutDocumentInput
-  patient: Prisma.PatientCreateNestedOneWithoutDocumentsInput
+  patient?: Prisma.PatientCreateNestedOneWithoutDocumentsInput
+  folder?: Prisma.ClinicFolderCreateNestedOneWithoutDocumentsInput
 }
 
 export type DocumentUncheckedCreateInput = {
   id?: number
-  patientId: number
+  patientId?: number | null
+  folderId?: number | null
   fileName: string
   fileType: string
   fileSize?: number | null
   filePath?: string | null
   documentType?: string | null
   processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   ocrResult?: Prisma.OCRResultUncheckedCreateNestedOneWithoutDocumentInput
@@ -369,21 +418,27 @@ export type DocumentUpdateInput = {
   filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocrResult?: Prisma.OCRResultUpdateOneWithoutDocumentNestedInput
-  patient?: Prisma.PatientUpdateOneRequiredWithoutDocumentsNestedInput
+  patient?: Prisma.PatientUpdateOneWithoutDocumentsNestedInput
+  folder?: Prisma.ClinicFolderUpdateOneWithoutDocumentsNestedInput
 }
 
 export type DocumentUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  patientId?: Prisma.IntFieldUpdateOperationsInput | number
+  patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  folderId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileName?: Prisma.StringFieldUpdateOperationsInput | string
   fileType?: Prisma.StringFieldUpdateOperationsInput | string
   fileSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocrResult?: Prisma.OCRResultUncheckedUpdateOneWithoutDocumentNestedInput
@@ -391,13 +446,16 @@ export type DocumentUncheckedUpdateInput = {
 
 export type DocumentCreateManyInput = {
   id?: number
-  patientId: number
+  patientId?: number | null
+  folderId?: number | null
   fileName: string
   fileType: string
   fileSize?: number | null
   filePath?: string | null
   documentType?: string | null
   processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -409,19 +467,24 @@ export type DocumentUpdateManyMutationInput = {
   filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type DocumentUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  patientId?: Prisma.IntFieldUpdateOperationsInput | number
+  patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  folderId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileName?: Prisma.StringFieldUpdateOperationsInput | string
   fileType?: Prisma.StringFieldUpdateOperationsInput | string
   fileSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -439,12 +502,15 @@ export type DocumentOrderByRelationAggregateInput = {
 export type DocumentCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  folderId?: Prisma.SortOrder
   fileName?: Prisma.SortOrder
   fileType?: Prisma.SortOrder
   fileSize?: Prisma.SortOrder
   filePath?: Prisma.SortOrder
   documentType?: Prisma.SortOrder
   processingMethod?: Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -452,18 +518,22 @@ export type DocumentCountOrderByAggregateInput = {
 export type DocumentAvgOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  folderId?: Prisma.SortOrder
   fileSize?: Prisma.SortOrder
 }
 
 export type DocumentMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  folderId?: Prisma.SortOrder
   fileName?: Prisma.SortOrder
   fileType?: Prisma.SortOrder
   fileSize?: Prisma.SortOrder
   filePath?: Prisma.SortOrder
   documentType?: Prisma.SortOrder
   processingMethod?: Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -471,12 +541,15 @@ export type DocumentMaxOrderByAggregateInput = {
 export type DocumentMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  folderId?: Prisma.SortOrder
   fileName?: Prisma.SortOrder
   fileType?: Prisma.SortOrder
   fileSize?: Prisma.SortOrder
   filePath?: Prisma.SortOrder
   documentType?: Prisma.SortOrder
   processingMethod?: Prisma.SortOrder
+  isArchived?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -484,6 +557,7 @@ export type DocumentMinOrderByAggregateInput = {
 export type DocumentSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  folderId?: Prisma.SortOrder
   fileSize?: Prisma.SortOrder
 }
 
@@ -534,6 +608,48 @@ export type DocumentUncheckedUpdateManyWithoutPatientNestedInput = {
   deleteMany?: Prisma.DocumentScalarWhereInput | Prisma.DocumentScalarWhereInput[]
 }
 
+export type DocumentCreateNestedManyWithoutFolderInput = {
+  create?: Prisma.XOR<Prisma.DocumentCreateWithoutFolderInput, Prisma.DocumentUncheckedCreateWithoutFolderInput> | Prisma.DocumentCreateWithoutFolderInput[] | Prisma.DocumentUncheckedCreateWithoutFolderInput[]
+  connectOrCreate?: Prisma.DocumentCreateOrConnectWithoutFolderInput | Prisma.DocumentCreateOrConnectWithoutFolderInput[]
+  createMany?: Prisma.DocumentCreateManyFolderInputEnvelope
+  connect?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+}
+
+export type DocumentUncheckedCreateNestedManyWithoutFolderInput = {
+  create?: Prisma.XOR<Prisma.DocumentCreateWithoutFolderInput, Prisma.DocumentUncheckedCreateWithoutFolderInput> | Prisma.DocumentCreateWithoutFolderInput[] | Prisma.DocumentUncheckedCreateWithoutFolderInput[]
+  connectOrCreate?: Prisma.DocumentCreateOrConnectWithoutFolderInput | Prisma.DocumentCreateOrConnectWithoutFolderInput[]
+  createMany?: Prisma.DocumentCreateManyFolderInputEnvelope
+  connect?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+}
+
+export type DocumentUpdateManyWithoutFolderNestedInput = {
+  create?: Prisma.XOR<Prisma.DocumentCreateWithoutFolderInput, Prisma.DocumentUncheckedCreateWithoutFolderInput> | Prisma.DocumentCreateWithoutFolderInput[] | Prisma.DocumentUncheckedCreateWithoutFolderInput[]
+  connectOrCreate?: Prisma.DocumentCreateOrConnectWithoutFolderInput | Prisma.DocumentCreateOrConnectWithoutFolderInput[]
+  upsert?: Prisma.DocumentUpsertWithWhereUniqueWithoutFolderInput | Prisma.DocumentUpsertWithWhereUniqueWithoutFolderInput[]
+  createMany?: Prisma.DocumentCreateManyFolderInputEnvelope
+  set?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+  disconnect?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+  delete?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+  connect?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+  update?: Prisma.DocumentUpdateWithWhereUniqueWithoutFolderInput | Prisma.DocumentUpdateWithWhereUniqueWithoutFolderInput[]
+  updateMany?: Prisma.DocumentUpdateManyWithWhereWithoutFolderInput | Prisma.DocumentUpdateManyWithWhereWithoutFolderInput[]
+  deleteMany?: Prisma.DocumentScalarWhereInput | Prisma.DocumentScalarWhereInput[]
+}
+
+export type DocumentUncheckedUpdateManyWithoutFolderNestedInput = {
+  create?: Prisma.XOR<Prisma.DocumentCreateWithoutFolderInput, Prisma.DocumentUncheckedCreateWithoutFolderInput> | Prisma.DocumentCreateWithoutFolderInput[] | Prisma.DocumentUncheckedCreateWithoutFolderInput[]
+  connectOrCreate?: Prisma.DocumentCreateOrConnectWithoutFolderInput | Prisma.DocumentCreateOrConnectWithoutFolderInput[]
+  upsert?: Prisma.DocumentUpsertWithWhereUniqueWithoutFolderInput | Prisma.DocumentUpsertWithWhereUniqueWithoutFolderInput[]
+  createMany?: Prisma.DocumentCreateManyFolderInputEnvelope
+  set?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+  disconnect?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+  delete?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+  connect?: Prisma.DocumentWhereUniqueInput | Prisma.DocumentWhereUniqueInput[]
+  update?: Prisma.DocumentUpdateWithWhereUniqueWithoutFolderInput | Prisma.DocumentUpdateWithWhereUniqueWithoutFolderInput[]
+  updateMany?: Prisma.DocumentUpdateManyWithWhereWithoutFolderInput | Prisma.DocumentUpdateManyWithWhereWithoutFolderInput[]
+  deleteMany?: Prisma.DocumentScalarWhereInput | Prisma.DocumentScalarWhereInput[]
+}
+
 export type DocumentCreateNestedOneWithoutOcrResultInput = {
   create?: Prisma.XOR<Prisma.DocumentCreateWithoutOcrResultInput, Prisma.DocumentUncheckedCreateWithoutOcrResultInput>
   connectOrCreate?: Prisma.DocumentCreateOrConnectWithoutOcrResultInput
@@ -555,19 +671,25 @@ export type DocumentCreateWithoutPatientInput = {
   filePath?: string | null
   documentType?: string | null
   processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   ocrResult?: Prisma.OCRResultCreateNestedOneWithoutDocumentInput
+  folder?: Prisma.ClinicFolderCreateNestedOneWithoutDocumentsInput
 }
 
 export type DocumentUncheckedCreateWithoutPatientInput = {
   id?: number
+  folderId?: number | null
   fileName: string
   fileType: string
   fileSize?: number | null
   filePath?: string | null
   documentType?: string | null
   processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   ocrResult?: Prisma.OCRResultUncheckedCreateNestedOneWithoutDocumentInput
@@ -604,15 +726,75 @@ export type DocumentScalarWhereInput = {
   OR?: Prisma.DocumentScalarWhereInput[]
   NOT?: Prisma.DocumentScalarWhereInput | Prisma.DocumentScalarWhereInput[]
   id?: Prisma.IntFilter<"Document"> | number
-  patientId?: Prisma.IntFilter<"Document"> | number
+  patientId?: Prisma.IntNullableFilter<"Document"> | number | null
+  folderId?: Prisma.IntNullableFilter<"Document"> | number | null
   fileName?: Prisma.StringFilter<"Document"> | string
   fileType?: Prisma.StringFilter<"Document"> | string
   fileSize?: Prisma.IntNullableFilter<"Document"> | number | null
   filePath?: Prisma.StringNullableFilter<"Document"> | string | null
   documentType?: Prisma.StringNullableFilter<"Document"> | string | null
   processingMethod?: Prisma.StringNullableFilter<"Document"> | string | null
+  isArchived?: Prisma.BoolFilter<"Document"> | boolean
+  archivedAt?: Prisma.DateTimeNullableFilter<"Document"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Document"> | Date | string
+}
+
+export type DocumentCreateWithoutFolderInput = {
+  fileName: string
+  fileType: string
+  fileSize?: number | null
+  filePath?: string | null
+  documentType?: string | null
+  processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  ocrResult?: Prisma.OCRResultCreateNestedOneWithoutDocumentInput
+  patient?: Prisma.PatientCreateNestedOneWithoutDocumentsInput
+}
+
+export type DocumentUncheckedCreateWithoutFolderInput = {
+  id?: number
+  patientId?: number | null
+  fileName: string
+  fileType: string
+  fileSize?: number | null
+  filePath?: string | null
+  documentType?: string | null
+  processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  ocrResult?: Prisma.OCRResultUncheckedCreateNestedOneWithoutDocumentInput
+}
+
+export type DocumentCreateOrConnectWithoutFolderInput = {
+  where: Prisma.DocumentWhereUniqueInput
+  create: Prisma.XOR<Prisma.DocumentCreateWithoutFolderInput, Prisma.DocumentUncheckedCreateWithoutFolderInput>
+}
+
+export type DocumentCreateManyFolderInputEnvelope = {
+  data: Prisma.DocumentCreateManyFolderInput | Prisma.DocumentCreateManyFolderInput[]
+  skipDuplicates?: boolean
+}
+
+export type DocumentUpsertWithWhereUniqueWithoutFolderInput = {
+  where: Prisma.DocumentWhereUniqueInput
+  update: Prisma.XOR<Prisma.DocumentUpdateWithoutFolderInput, Prisma.DocumentUncheckedUpdateWithoutFolderInput>
+  create: Prisma.XOR<Prisma.DocumentCreateWithoutFolderInput, Prisma.DocumentUncheckedCreateWithoutFolderInput>
+}
+
+export type DocumentUpdateWithWhereUniqueWithoutFolderInput = {
+  where: Prisma.DocumentWhereUniqueInput
+  data: Prisma.XOR<Prisma.DocumentUpdateWithoutFolderInput, Prisma.DocumentUncheckedUpdateWithoutFolderInput>
+}
+
+export type DocumentUpdateManyWithWhereWithoutFolderInput = {
+  where: Prisma.DocumentScalarWhereInput
+  data: Prisma.XOR<Prisma.DocumentUpdateManyMutationInput, Prisma.DocumentUncheckedUpdateManyWithoutFolderInput>
 }
 
 export type DocumentCreateWithoutOcrResultInput = {
@@ -622,20 +804,26 @@ export type DocumentCreateWithoutOcrResultInput = {
   filePath?: string | null
   documentType?: string | null
   processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
-  patient: Prisma.PatientCreateNestedOneWithoutDocumentsInput
+  patient?: Prisma.PatientCreateNestedOneWithoutDocumentsInput
+  folder?: Prisma.ClinicFolderCreateNestedOneWithoutDocumentsInput
 }
 
 export type DocumentUncheckedCreateWithoutOcrResultInput = {
   id?: number
-  patientId: number
+  patientId?: number | null
+  folderId?: number | null
   fileName: string
   fileType: string
   fileSize?: number | null
   filePath?: string | null
   documentType?: string | null
   processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -663,32 +851,41 @@ export type DocumentUpdateWithoutOcrResultInput = {
   filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  patient?: Prisma.PatientUpdateOneRequiredWithoutDocumentsNestedInput
+  patient?: Prisma.PatientUpdateOneWithoutDocumentsNestedInput
+  folder?: Prisma.ClinicFolderUpdateOneWithoutDocumentsNestedInput
 }
 
 export type DocumentUncheckedUpdateWithoutOcrResultInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  patientId?: Prisma.IntFieldUpdateOperationsInput | number
+  patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  folderId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileName?: Prisma.StringFieldUpdateOperationsInput | string
   fileType?: Prisma.StringFieldUpdateOperationsInput | string
   fileSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type DocumentCreateManyPatientInput = {
   id?: number
+  folderId?: number | null
   fileName: string
   fileType: string
   fileSize?: number | null
   filePath?: string | null
   documentType?: string | null
   processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -700,19 +897,25 @@ export type DocumentUpdateWithoutPatientInput = {
   filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocrResult?: Prisma.OCRResultUpdateOneWithoutDocumentNestedInput
+  folder?: Prisma.ClinicFolderUpdateOneWithoutDocumentsNestedInput
 }
 
 export type DocumentUncheckedUpdateWithoutPatientInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
+  folderId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileName?: Prisma.StringFieldUpdateOperationsInput | string
   fileType?: Prisma.StringFieldUpdateOperationsInput | string
   fileSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocrResult?: Prisma.OCRResultUncheckedUpdateOneWithoutDocumentNestedInput
@@ -720,12 +923,76 @@ export type DocumentUncheckedUpdateWithoutPatientInput = {
 
 export type DocumentUncheckedUpdateManyWithoutPatientInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
+  folderId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileName?: Prisma.StringFieldUpdateOperationsInput | string
   fileType?: Prisma.StringFieldUpdateOperationsInput | string
   fileSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type DocumentCreateManyFolderInput = {
+  id?: number
+  patientId?: number | null
+  fileName: string
+  fileType: string
+  fileSize?: number | null
+  filePath?: string | null
+  documentType?: string | null
+  processingMethod?: string | null
+  isArchived?: boolean
+  archivedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type DocumentUpdateWithoutFolderInput = {
+  fileName?: Prisma.StringFieldUpdateOperationsInput | string
+  fileType?: Prisma.StringFieldUpdateOperationsInput | string
+  fileSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  ocrResult?: Prisma.OCRResultUpdateOneWithoutDocumentNestedInput
+  patient?: Prisma.PatientUpdateOneWithoutDocumentsNestedInput
+}
+
+export type DocumentUncheckedUpdateWithoutFolderInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fileName?: Prisma.StringFieldUpdateOperationsInput | string
+  fileType?: Prisma.StringFieldUpdateOperationsInput | string
+  fileSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  ocrResult?: Prisma.OCRResultUncheckedUpdateOneWithoutDocumentNestedInput
+}
+
+export type DocumentUncheckedUpdateManyWithoutFolderInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fileName?: Prisma.StringFieldUpdateOperationsInput | string
+  fileType?: Prisma.StringFieldUpdateOperationsInput | string
+  fileSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  filePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -735,86 +1002,108 @@ export type DocumentUncheckedUpdateManyWithoutPatientInput = {
 export type DocumentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   patientId?: boolean
+  folderId?: boolean
   fileName?: boolean
   fileType?: boolean
   fileSize?: boolean
   filePath?: boolean
   documentType?: boolean
   processingMethod?: boolean
+  isArchived?: boolean
+  archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   ocrResult?: boolean | Prisma.Document$ocrResultArgs<ExtArgs>
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.Document$patientArgs<ExtArgs>
+  folder?: boolean | Prisma.Document$folderArgs<ExtArgs>
 }, ExtArgs["result"]["document"]>
 
 export type DocumentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   patientId?: boolean
+  folderId?: boolean
   fileName?: boolean
   fileType?: boolean
   fileSize?: boolean
   filePath?: boolean
   documentType?: boolean
   processingMethod?: boolean
+  isArchived?: boolean
+  archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.Document$patientArgs<ExtArgs>
+  folder?: boolean | Prisma.Document$folderArgs<ExtArgs>
 }, ExtArgs["result"]["document"]>
 
 export type DocumentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   patientId?: boolean
+  folderId?: boolean
   fileName?: boolean
   fileType?: boolean
   fileSize?: boolean
   filePath?: boolean
   documentType?: boolean
   processingMethod?: boolean
+  isArchived?: boolean
+  archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.Document$patientArgs<ExtArgs>
+  folder?: boolean | Prisma.Document$folderArgs<ExtArgs>
 }, ExtArgs["result"]["document"]>
 
 export type DocumentSelectScalar = {
   id?: boolean
   patientId?: boolean
+  folderId?: boolean
   fileName?: boolean
   fileType?: boolean
   fileSize?: boolean
   filePath?: boolean
   documentType?: boolean
   processingMethod?: boolean
+  isArchived?: boolean
+  archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type DocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "patientId" | "fileName" | "fileType" | "fileSize" | "filePath" | "documentType" | "processingMethod" | "createdAt" | "updatedAt", ExtArgs["result"]["document"]>
+export type DocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "patientId" | "folderId" | "fileName" | "fileType" | "fileSize" | "filePath" | "documentType" | "processingMethod" | "isArchived" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["document"]>
 export type DocumentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   ocrResult?: boolean | Prisma.Document$ocrResultArgs<ExtArgs>
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.Document$patientArgs<ExtArgs>
+  folder?: boolean | Prisma.Document$folderArgs<ExtArgs>
 }
 export type DocumentIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.Document$patientArgs<ExtArgs>
+  folder?: boolean | Prisma.Document$folderArgs<ExtArgs>
 }
 export type DocumentIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  patient?: boolean | Prisma.PatientDefaultArgs<ExtArgs>
+  patient?: boolean | Prisma.Document$patientArgs<ExtArgs>
+  folder?: boolean | Prisma.Document$folderArgs<ExtArgs>
 }
 
 export type $DocumentPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Document"
   objects: {
     ocrResult: Prisma.$OCRResultPayload<ExtArgs> | null
-    patient: Prisma.$PatientPayload<ExtArgs>
+    patient: Prisma.$PatientPayload<ExtArgs> | null
+    folder: Prisma.$ClinicFolderPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: number
-    patientId: number
+    patientId: number | null
+    folderId: number | null
     fileName: string
     fileType: string
     fileSize: number | null
     filePath: string | null
     documentType: string | null
     processingMethod: string | null
+    isArchived: boolean
+    archivedAt: Date | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["document"]>
@@ -1212,7 +1501,8 @@ readonly fields: DocumentFieldRefs;
 export interface Prisma__DocumentClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   ocrResult<T extends Prisma.Document$ocrResultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Document$ocrResultArgs<ExtArgs>>): Prisma.Prisma__OCRResultClient<runtime.Types.Result.GetResult<Prisma.$OCRResultPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
-  patient<T extends Prisma.PatientDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PatientDefaultArgs<ExtArgs>>): Prisma.Prisma__PatientClient<runtime.Types.Result.GetResult<Prisma.$PatientPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  patient<T extends Prisma.Document$patientArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Document$patientArgs<ExtArgs>>): Prisma.Prisma__PatientClient<runtime.Types.Result.GetResult<Prisma.$PatientPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  folder<T extends Prisma.Document$folderArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Document$folderArgs<ExtArgs>>): Prisma.Prisma__ClinicFolderClient<runtime.Types.Result.GetResult<Prisma.$ClinicFolderPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1244,12 +1534,15 @@ export interface Prisma__DocumentClient<T, Null = never, ExtArgs extends runtime
 export interface DocumentFieldRefs {
   readonly id: Prisma.FieldRef<"Document", 'Int'>
   readonly patientId: Prisma.FieldRef<"Document", 'Int'>
+  readonly folderId: Prisma.FieldRef<"Document", 'Int'>
   readonly fileName: Prisma.FieldRef<"Document", 'String'>
   readonly fileType: Prisma.FieldRef<"Document", 'String'>
   readonly fileSize: Prisma.FieldRef<"Document", 'Int'>
   readonly filePath: Prisma.FieldRef<"Document", 'String'>
   readonly documentType: Prisma.FieldRef<"Document", 'String'>
   readonly processingMethod: Prisma.FieldRef<"Document", 'String'>
+  readonly isArchived: Prisma.FieldRef<"Document", 'Boolean'>
+  readonly archivedAt: Prisma.FieldRef<"Document", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Document", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Document", 'DateTime'>
 }
@@ -1669,6 +1962,44 @@ export type Document$ocrResultArgs<ExtArgs extends runtime.Types.Extensions.Inte
    */
   include?: Prisma.OCRResultInclude<ExtArgs> | null
   where?: Prisma.OCRResultWhereInput
+}
+
+/**
+ * Document.patient
+ */
+export type Document$patientArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Patient
+   */
+  select?: Prisma.PatientSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Patient
+   */
+  omit?: Prisma.PatientOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PatientInclude<ExtArgs> | null
+  where?: Prisma.PatientWhereInput
+}
+
+/**
+ * Document.folder
+ */
+export type Document$folderArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ClinicFolder
+   */
+  select?: Prisma.ClinicFolderSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ClinicFolder
+   */
+  omit?: Prisma.ClinicFolderOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ClinicFolderInclude<ExtArgs> | null
+  where?: Prisma.ClinicFolderWhereInput
 }
 
 /**

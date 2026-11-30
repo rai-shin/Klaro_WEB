@@ -15,3 +15,23 @@ export const UserRole = {
 } as const
 
 export type UserRole = (typeof UserRole)[keyof typeof UserRole]
+
+
+export const MedicineTransactionType = {
+  STOCK_IN: 'STOCK_IN',
+  DISPENSED: 'DISPENSED'
+} as const
+
+export type MedicineTransactionType = (typeof MedicineTransactionType)[keyof typeof MedicineTransactionType]
+
+
+export const ActivityType = {
+  OCR: 'OCR',
+  STOCK: 'STOCK',
+  ARCHIVE: 'ARCHIVE',
+  EXPORT: 'EXPORT',
+  PATIENT: 'PATIENT',
+  FOLDER: 'FOLDER'
+} as const
+
+export type ActivityType = (typeof ActivityType)[keyof typeof ActivityType]

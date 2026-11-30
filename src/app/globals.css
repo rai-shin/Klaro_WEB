@@ -1,44 +1,126 @@
+
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* =========================================================
+   KLARO DESIGN SYSTEM
+   ========================================================= */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* Base */
+  --background: #F7F9FC;
+  --foreground: #0F172A;
+  --surface: #FFFFFF;
+
+  /* Brand */
+  --klaro-navy: #0F2F8F;
+  --klaro-blue: #1E4FD8;
+
+  /* Accent */
+  --klaro-sky: #DCE9FA;
+  --klaro-mint: #CDEEE6;
+  --klaro-mint-tint: #E4F5F1;
+
+  /* Neutral */
+  --klaro-page: #F7F9FC;
+  --klaro-line: #E3EBF5;
+  --klaro-ink: #0F172A;
+  --klaro-secondary: #475569;
+  --klaro-muted: #64748B;
+
+  /* Status */
+  --klaro-success: #1F7A44;
+  --klaro-warning: #8A6100;
+  --klaro-danger: #B42318;
+
+  /* Controls */
+  --klaro-radius-card: 12px;
+  --klaro-radius-control: 8px;
 }
 
+/* Tailwind CSS 4 theme registration */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  --color-klaro-navy: var(--klaro-navy);
+  --color-klaro-blue: var(--klaro-blue);
+  --color-klaro-sky: var(--klaro-sky);
+  --color-klaro-mint: var(--klaro-mint);
+  --color-klaro-mint-tint: var(--klaro-mint-tint);
+  --color-klaro-page: var(--klaro-page);
+  --color-klaro-line: var(--klaro-line);
+  --color-klaro-ink: var(--klaro-ink);
+  --color-klaro-secondary: var(--klaro-secondary);
+  --color-klaro-muted: var(--klaro-muted);
+
+  --color-klaro-success: var(--klaro-success);
+  --color-klaro-warning: var(--klaro-warning);
+  --color-klaro-danger: var(--klaro-danger);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+/* =========================================================
+   GLOBAL STYLES
+   ========================================================= */
+
 html {
   min-height: 100%;
   background: var(--background);
+  scroll-behavior: smooth;
 }
 
 body {
-  min-height: 100%;
+  min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   transition:
     background-color 0.2s ease,
     color 0.2s ease;
 }
 
-.dark {
-  --background: #0f172a;
-  --foreground: #f8fafc;
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--klaro-blue);
+  outline-offset: 2px;
 }
 
 /* =========================================================
-   UNIVERSAL DARK MODE SUPPORT
-   These mappings allow the existing Klaro pages to switch
-   without rewriting every page immediately.
+   DARK MODE
    ========================================================= */
+
+.dark {
+  color-scheme: dark;
+
+  --background: #0F172A;
+  --foreground: #F8FAFC;
+  --surface: #1F2937;
+
+  --klaro-page: #111827;
+  --klaro-line: #374151;
+  --klaro-ink: #F8FAFC;
+  --klaro-secondary: #D1D5DB;
+  --klaro-muted: #9CA3AF;
+}
 
 /* Page backgrounds */
 .dark .bg-gray-50 {
@@ -46,11 +128,11 @@ body {
 }
 
 .dark .bg-gray-100 {
-  background-color: #1f2937 !important;
+  background-color: #1F2937 !important;
 }
 
 .dark .bg-white {
-  background-color: #1f2937 !important;
+  background-color: #1F2937 !important;
 }
 
 /* Borders */
@@ -59,36 +141,33 @@ body {
 }
 
 .dark .border-gray-300 {
-  border-color: #4b5563 !important;
+  border-color: #4B5563 !important;
 }
 
 .dark .border-blue-100 {
-  border-color: #1e3a8a !important;
+  border-color: #1E3A8A !important;
 }
 
 /* Main text */
 .dark .text-gray-900 {
-  color: #f9fafb !important;
+  color: #F9FAFB !important;
 }
 
 .dark .text-gray-800 {
-  color: #f3f4f6 !important;
+  color: #F3F4F6 !important;
 }
 
 .dark .text-gray-700 {
-  color: #e5e7eb !important;
+  color: #E5E7EB !important;
 }
 
 .dark .text-gray-600 {
-  color: #d1d5db !important;
+  color: #D1D5DB !important;
 }
 
-.dark .text-gray-500 {
-  color: #9ca3af !important;
-}
-
+.dark .text-gray-500,
 .dark .text-gray-400 {
-  color: #9ca3af !important;
+  color: #9CA3AF !important;
 }
 
 /* Blue informational areas */
@@ -97,50 +176,50 @@ body {
 }
 
 .dark .text-blue-800 {
-  color: #bfdbfe !important;
+  color: #BFDBFE !important;
 }
 
 .dark .text-blue-700 {
-  color: #93c5fd !important;
+  color: #93C5FD !important;
 }
 
 .dark .text-blue-600 {
-  color: #60a5fa !important;
+  color: #60A5FA !important;
 }
 
 /* Green areas */
 .dark .bg-green-50 {
-  background-color: #052e16 !important;
+  background-color: #052E16 !important;
 }
 
 .dark .text-green-600 {
-  color: #4ade80 !important;
+  color: #4ADE80 !important;
 }
 
 .dark .text-green-700 {
-  color: #86efac !important;
+  color: #86EFAC !important;
 }
 
 /* Purple areas */
 .dark .bg-purple-50 {
-  background-color: #2e1065 !important;
+  background-color: #2E1065 !important;
 }
 
 .dark .text-purple-600 {
-  color: #c084fc !important;
+  color: #C084FC !important;
 }
 
 /* Red/error areas */
 .dark .bg-red-50 {
-  background-color: #450a0a !important;
+  background-color: #450A0A !important;
 }
 
 .dark .text-red-600 {
-  color: #f87171 !important;
+  color: #F87171 !important;
 }
 
 .dark .text-red-700 {
-  color: #fca5a5 !important;
+  color: #FCA5A5 !important;
 }
 
 /* Yellow/warning areas */
@@ -149,36 +228,37 @@ body {
 }
 
 .dark .text-yellow-600 {
-  color: #facc15 !important;
+  color: #FACC15 !important;
 }
 
 .dark .text-yellow-700 {
-  color: #fde68a !important;
+  color: #FDE68A !important;
 }
 
 /* Common form controls */
 .dark input,
 .dark textarea,
 .dark select {
-  background-color: #1f2937;
-  color: #f3f4f6;
-  border-color: #4b5563;
+  background-color: #1F2937;
+  color: #F3F4F6;
+  border-color: #4B5563;
 }
 
+/* Form placeholders */
 .dark input::placeholder,
 .dark textarea::placeholder {
-  color: #9ca3af;
+  color: #9CA3AF;
 }
 
 /* Native options */
 .dark option {
-  background-color: #1f2937;
-  color: #f3f4f6;
+  background-color: #1F2937;
+  color: #F3F4F6;
 }
 
 /* Scrollbar */
 .dark {
-  scrollbar-color: #4b5563 #111827;
+  scrollbar-color: #4B5563 #111827;
 }
 
 .dark ::-webkit-scrollbar {
@@ -191,30 +271,26 @@ body {
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #4b5563;
+  background: #4B5563;
   border-radius: 999px;
 }
 
-/* Smooth theme transitions for major containers */
+/* =========================================================
+   GLOBAL TRANSITIONS
+   ========================================================= */
+
 html,
 body,
 button,
 input,
 textarea,
 select,
-a,
-section,
-header,
-aside,
-main,
-div {
+a {
   transition:
     background-color 0.2s ease,
     border-color 0.2s ease,
     color 0.2s ease;
 }
-
-
 
 /* =========================================================
    KLARO AUTHENTICATION FORM TRANSITIONS
@@ -251,15 +327,18 @@ div {
   }
 }
 
-/* Authentication input styling */
+/* =========================================================
+   AUTHENTICATION INPUT STYLING
+   ========================================================= */
+
 .auth-input {
   display: block;
   width: 100%;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E2E8F0;
   border-radius: 0.75rem;
-  background: #ffffff;
+  background: #FFFFFF;
   padding: 0.65rem 0.9rem;
-  color: #0f172a;
+  color: #0F172A;
   font-size: 0.875rem;
   outline: none;
   transition:
@@ -269,30 +348,47 @@ div {
 }
 
 .auth-input::placeholder {
-  color: #94a3b8;
+  color: #94A3B8;
 }
 
 .auth-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgb(59 130 246 / 12%);
+  border-color: #1E4FD8;
+  box-shadow: 0 0 0 3px rgb(30 79 216 / 12%);
 }
 
 .dark .auth-input {
   border-color: #334155;
-  background: #0f172a;
-  color: #f8fafc;
+  background: #0F172A;
+  color: #F8FAFC;
 }
 
 .dark .auth-input:focus {
-  border-color: #60a5fa;
+  border-color: #60A5FA;
   box-shadow: 0 0 0 3px rgb(96 165 250 / 12%);
 }
 
 .dark .auth-input::placeholder {
-  color: #64748b;
+  color: #64748B;
 }
 
+/* =========================================================
+   ACCESSIBILITY: REDUCED MOTION
+   ========================================================= */
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .auth-form-stage {
     animation: none !important;
     transition: none !important;

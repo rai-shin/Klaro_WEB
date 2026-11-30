@@ -10,7 +10,21 @@ import time
 import math
 import statistics
 
-from structured_record import build_structured_record
+
+from structured_record import (
+    build_structured_record,
+    is_cmdi_health_record
+)
+
+from visitation_ocr import (
+    build_visitation_record,
+    is_visitation_log
+)
+
+from medicine_ocr import (
+    build_medicine_record,
+    is_medicine_log
+)
 
 app = FastAPI(title="Klaro PaddleOCR API")
 
@@ -23,7 +37,7 @@ app = FastAPI(title="Klaro PaddleOCR API")
 # True  = Apply all six preprocessing techniques.
 USE_PREPROCESSING = True
 
-MAX_IMAGE_SIDE = 2000
+MAX_IMAGE_SIDE = 2400
 DENOISE_STRENGTH = 10
 
 MAX_SKEW_ANGLE = 15
@@ -175,7 +189,27 @@ def preprocess_image(input_path: str, output_path: str):
     height, width = processed_image.shape[:2]
     longest_side = max(width, height)
 
-    if longest_side > MAX_IMAGE_SIDE:
+    # Upscale smaller images to 2x their original dimensions,
+    # but do not exceed MAX_IMAGE_SIDE.
+    if longest_side <= MAX_IMAGE_SIDE / 2:
+
+        scale = 2.0
+
+        new_width = int(width * scale)
+        new_height = int(height * scale)
+
+        processed_image = cv2.resize(
+            processed_image,
+            (new_width, new_height),
+            interpolation=cv2.INTER_CUBIC
+        )
+
+        print(
+            f"Step 2: Image upscaled to "
+            f"{new_width}x{new_height}"
+        )
+
+    elif longest_side > MAX_IMAGE_SIDE:
 
         scale = MAX_IMAGE_SIDE / longest_side
 
@@ -197,7 +231,7 @@ def preprocess_image(input_path: str, output_path: str):
 
         print(
             "Step 2: Resize skipped. "
-            "Image is already within the maximum dimensions."
+            "Image dimensions are within the supported range."
         )
 
     timings["resize"] = time.perf_counter() - stage_start
@@ -340,27 +374,11 @@ def preprocess_image(input_path: str, output_path: str):
         timings["contrast_enhancement"]
     )
 
-    # TECHNIQUE 6: ADAPTIVE THRESHOLDING
-    stage_start = time.perf_counter()
+    # TECHNIQUE 6: ADAPTIVE THRESHOLDING (TEMPORARILY SKIPPED)
 
-    processed_image = cv2.adaptiveThreshold(
-        processed_image,
-        255,
-        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-        cv2.THRESH_BINARY,
-        ADAPTIVE_BLOCK_SIZE,
-        ADAPTIVE_C
-    )
+    timings["adaptive_thresholding"] = 0.0
 
-    timings["adaptive_thresholding"] = (
-        time.perf_counter() - stage_start
-    )
-
-    print(
-        "Step 6: Adaptive thresholding completed "
-        f"(blockSize={ADAPTIVE_BLOCK_SIZE}, "
-        f"C={ADAPTIVE_C})."
-    )
+    print("Step 6: Adaptive thresholding temporarily skipped.")
 
     log_time(
         "Adaptive thresholding",
@@ -637,6 +655,16 @@ async def process_ocr(file: UploadFile = File(...)):
                     if hasattr(polygon, "tolist"):
                         polygon = polygon.tolist()
 
+                if "nationality" in (text or "").lower():
+                    print("\n[NATIONALITY DEBUG]")
+                    print("Text:", text)
+                    print("Bounding box:", bounding_box)
+                    print("Bounding box center:", (
+                        (bounding_box[0] + bounding_box[2]) / 2,
+                        (bounding_box[1] + bounding_box[3]) / 2
+                    ))
+
+
                 ocr_output.append({
                     "text": text,
                     "confidence": round(confidence, 2),
@@ -754,20 +782,79 @@ async def process_ocr(file: UploadFile = File(...)):
         print_separator("=")
         print("\n")
 
+        
         # ==========================================
         # API RESPONSE
         # ==========================================
-        # Use the original uploaded image for structured checkbox extraction.
-        # Keep OCR dimensions for text extraction.
-        ocr_width, ocr_height = get_image_dimensions(ocr_input_path)
 
-        # Use the original image for checkbox detection.
-        structured_output = build_structured_record(
-            ocr_output,
-            ocr_width,
-            ocr_height,
-            temporary_path
-        )
+        # ==========================================
+        # DOCUMENT TYPE DETECTION
+        # ==========================================
+
+        # Identify whether the uploaded document is a CMDI Health Record.
+        is_health_record = is_cmdi_health_record(ocr_output)
+
+        # Initialize structured outputs.
+        structured_output = None
+        visitation_output = None
+        medicine_output = None
+
+        is_visitation = False
+        is_medicine = False
+
+        if is_health_record:
+            print("[KLARO] CMDI Health Record detected.")
+
+            # Use the original uploaded image for checkbox detection.
+            # Keep OCR dimensions for text extraction.
+            ocr_width, ocr_height = get_image_dimensions(ocr_input_path)
+
+            # Existing Health Record processor.
+            structured_output = build_structured_record(
+                ocr_output,
+                ocr_width,
+                ocr_height,
+                temporary_path
+            )
+
+        else:
+            # Check whether the uploaded document is a Visitation Log.
+            is_visitation = is_visitation_log(ocr_output)
+
+            if is_visitation:
+                print("[KLARO] Visitation Log detected.")
+
+                ocr_width, ocr_height = get_image_dimensions(ocr_input_path)
+
+                # Separate Visitation Log processor.
+                visitation_output = build_visitation_record(
+                    ocr_output,
+                    ocr_width,
+                    ocr_height,
+                    ocr_input_path
+                )
+
+            else:
+                # Check whether the uploaded document is a Medicine Log.
+                is_medicine = is_medicine_log(ocr_output)
+
+                if is_medicine:
+                    print("[KLARO] Medicine Log detected.")
+
+                    ocr_width, ocr_height = get_image_dimensions(ocr_input_path)
+
+                    # Separate Medicine Log processor.
+                    medicine_output = build_medicine_record(
+                        ocr_output,
+                        ocr_width,
+                        ocr_height,
+                        ocr_input_path
+                    )
+
+                else:
+                    print("[KLARO] No supported structured document detected.")
+                    print("[KLARO] Returning standard OCR results.")
+
         return {
             "success": True,
             "filename": file.filename,
@@ -781,10 +868,26 @@ async def process_ocr(file: UploadFile = File(...)):
                     2
                 )
             },
-            "structured_record": structured_output["record"],
-            "unmapped_ocr_text": structured_output["unmapped_ocr_text"],
+            "is_cmdi_health_record": is_health_record,
+            "is_visitation_log": is_visitation,
+            "visitation_record": visitation_output,
+            "is_medicine_log": is_medicine,
+            "medicine_record": medicine_output,
+            "structured_record": (
+                structured_output["record"]
+                if structured_output else None
+            ),
+            "unmapped_ocr_text": (
+                structured_output["unmapped_ocr_text"]
+                if structured_output else []
+            ),
+            "field_confidence": (
+                structured_output["field_confidence"]
+                if structured_output else {}
+            ),
             "results": ocr_output
         }
+
 
     except HTTPException:
         raise

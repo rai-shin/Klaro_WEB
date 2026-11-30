@@ -42,6 +42,7 @@ export default function AddPatientPage() {
     section: "",
     contactNumber: "",
     address: "",
+    program: "",
   });
 
   // ----------------------------------------
@@ -275,6 +276,14 @@ export default function AddPatientPage() {
                     value={form.grade}
                     onChange={handleChange}
                     placeholder="e.g. First Year"
+                  />
+
+                  <Input
+                    label="Program"
+                    name="program"
+                    value={form.program}
+                    onChange={handleChange}
+                    placeholder="e.g. BS Nursing"
                   />
 
                   <Input

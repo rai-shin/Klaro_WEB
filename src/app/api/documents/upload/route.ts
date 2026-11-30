@@ -28,15 +28,48 @@ if (!supabaseUrl) {
 }
 
 if (!supabaseSecretKey) {
-  throw new Error(
-    "SUPABASE_SERVICE_ROLE_KEY is not defined."
-  );
+  throw new Error("SUPABASE_SERVICE_ROLE_KEY is not defined.");
 }
 
 const supabase = createClient(
   supabaseUrl,
   supabaseSecretKey
 );
+
+// Checks whether a folder or any of its parent folders is archived.
+async function hasArchivedAncestor(folderId: number) {
+  let currentFolderId: number | null = folderId;
+  const visited = new Set<number>();
+
+  while (currentFolderId !== null) {
+    if (visited.has(currentFolderId)) {
+      return true;
+    }
+
+    visited.add(currentFolderId);
+
+    const folder: {
+      id: number;
+      parentFolderId: number | null;
+      isArchived: boolean;
+    } | null = await prisma.clinicFolder.findUnique({
+      where: { id: currentFolderId },
+      select: {
+        id: true,
+        parentFolderId: true,
+        isArchived: true,
+      },
+    });
+
+    if (!folder || folder.isArchived) {
+      return true;
+    }
+
+    currentFolderId = folder.parentFolderId;
+  }
+
+  return false;
+}
 
 export async function POST(request: Request) {
   const authError = await requireApiSession();
@@ -50,6 +83,7 @@ export async function POST(request: Request) {
 
     const file = formData.get("file");
     const patientIdValue = formData.get("patientId");
+    const folderIdValue = formData.get("folderId");
     const documentTypeValue = formData.get("documentType");
 
     // Validate uploaded file.
@@ -60,7 +94,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Reject empty files.
     if (file.size <= 0) {
       return NextResponse.json(
         { message: "The uploaded file is empty." },
@@ -68,7 +101,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Enforce the 4 MB application upload limit.
     if (file.size > MAX_FILE_SIZE) {
       return NextResponse.json(
         {
@@ -78,25 +110,84 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validate patient ID.
+    // Validate optional patient ID.
+    let patientId: number | null = null;
+
     if (
-      typeof patientIdValue !== "string" ||
-      !patientIdValue.trim()
+      typeof patientIdValue === "string" &&
+      patientIdValue.trim()
     ) {
-      return NextResponse.json(
-        { message: "Patient is required." },
-        { status: 400 }
-      );
+      patientId = Number(patientIdValue);
+
+      if (
+        !Number.isSafeInteger(patientId) ||
+        patientId <= 0
+      ) {
+        return NextResponse.json(
+          { message: "Invalid patient ID." },
+          { status: 400 }
+        );
+      }
+
+      const patient = await prisma.patient.findUnique({
+        where: { id: patientId },
+      });
+
+      if (!patient) {
+        return NextResponse.json(
+          { message: "Patient not found." },
+          { status: 404 }
+        );
+      }
     }
 
-    const patientId = Number(patientIdValue);
+    // Validate optional folder ID.
+    let folderId: number | null = null;
 
     if (
-      !Number.isSafeInteger(patientId) ||
-      patientId <= 0
+      typeof folderIdValue === "string" &&
+      folderIdValue.trim()
     ) {
+      folderId = Number(folderIdValue);
+
+      if (
+        !Number.isSafeInteger(folderId) ||
+        folderId <= 0
+      ) {
+        return NextResponse.json(
+          { message: "Invalid folder ID." },
+          { status: 400 }
+        );
+      }
+
+      const folder = await prisma.clinicFolder.findUnique({
+        where: { id: folderId },
+      });
+
+      if (!folder) {
+        return NextResponse.json(
+          { message: "Folder not found." },
+          { status: 404 }
+        );
+      }
+
+      if (await hasArchivedAncestor(folderId)) {
+        return NextResponse.json(
+          {
+            message:
+              "Cannot upload documents into an archived folder or its descendants.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Require at least a patient or a folder.
+    if (patientId === null && folderId === null) {
       return NextResponse.json(
-        { message: "Invalid patient ID." },
+        {
+          message: "A patient or clinic folder is required.",
+        },
         { status: 400 }
       );
     }
@@ -115,18 +206,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify that the patient exists.
-    const patient = await prisma.patient.findUnique({
-      where: { id: patientId },
-    });
-
-    if (!patient) {
-      return NextResponse.json(
-        { message: "Patient not found." },
-        { status: 404 }
-      );
-    }
-
     // Sanitize filename.
     const originalBaseName = path.basename(
       file.name,
@@ -142,8 +221,12 @@ export async function POST(request: Request) {
     // Generate unique filename.
     const uniqueName = `${safeName}-${crypto.randomUUID()}${extension}`;
 
-    // Storage path.
-    const storagePath = `documents/${patientId}/${uniqueName}`;
+    // Preserve the existing patient storage path.
+    // Use a separate path for Clinic Folder uploads.
+    const storagePath =
+      folderId !== null
+        ? `documents/folders/${folderId}/${uniqueName}`
+        : `documents/${patientId}/${uniqueName}`;
 
     // Convert file to ArrayBuffer.
     const arrayBuffer = await file.arrayBuffer();
@@ -164,21 +247,19 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          message:
-            "Failed to upload document to storage.",
+          message: "Failed to upload document to storage.",
         },
         { status: 500 }
       );
     }
 
-    // Track successful upload so it can be removed
-    // if saving its database metadata fails.
     uploadedStoragePath = storagePath;
 
     // Save document metadata to PostgreSQL.
     const document = await prisma.document.create({
       data: {
         patientId,
+        folderId,
         fileName: file.name,
         fileType: expectedMimeType,
         fileSize: file.size,

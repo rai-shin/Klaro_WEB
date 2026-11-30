@@ -38,6 +38,11 @@ export type Account = Prisma.AccountModel
  */
 export type Verification = Prisma.VerificationModel
 /**
+ * Model ActivityLog
+ * 
+ */
+export type ActivityLog = Prisma.ActivityLogModel
+/**
  * Model Patient
  * 
  */
@@ -52,6 +57,26 @@ export type ClinicRecord = Prisma.ClinicRecordModel
  * 
  */
 export type VisitationLog = Prisma.VisitationLogModel
+/**
+ * Model Medicine
+ * 
+ */
+export type Medicine = Prisma.MedicineModel
+/**
+ * Model MedicineBatch
+ * 
+ */
+export type MedicineBatch = Prisma.MedicineBatchModel
+/**
+ * Model MedicineTransaction
+ * 
+ */
+export type MedicineTransaction = Prisma.MedicineTransactionModel
+/**
+ * Model ClinicFolder
+ * 
+ */
+export type ClinicFolder = Prisma.ClinicFolderModel
 /**
  * Model Document
  * 

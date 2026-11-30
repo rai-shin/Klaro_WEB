@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -17,26 +16,41 @@ enum UserRole {
   USER
 }
 
+enum MedicineTransactionType {
+  STOCK_IN
+  DISPENSED
+}
+
+enum ActivityType {
+  OCR
+  STOCK
+  ARCHIVE
+  EXPORT
+  PATIENT
+  FOLDER
+}
+
 // ==========================================
 // BETTER AUTH MODELS
 // ==========================================
 
 model User {
-  id            String    @id
+  id            String  @id
   name          String
   email         String
-  emailVerified Boolean   @default(false)
+  emailVerified Boolean @default(false)
   image         String?
 
   // Klaro account management
-  role          UserRole  @default(USER)
-  isActive      Boolean   @default(false)
+  role     UserRole @default(USER)
+  isActive Boolean  @default(false)
 
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  sessions      Session[]
-  accounts      Account[]
+  sessions     Session[]
+  accounts     Account[]
+  activityLogs ActivityLog[]
 
   @@unique([email])
   @@map("user")
@@ -52,7 +66,7 @@ model Session {
   userAgent String?
   userId    String
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([token])
   @@index([userId])
@@ -60,12 +74,12 @@ model Session {
 }
 
 model Account {
-  id                    String    @id
-  accountId             String
-  providerId            String
-  userId                String
+  id         String @id
+  accountId  String
+  providerId String
+  userId     String
 
-  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   accessToken           String?
   refreshToken          String?
@@ -94,12 +108,34 @@ model Verification {
 }
 
 // ==========================================
+// KLARO ACTIVITY HISTORY
+// ==========================================
+
+model ActivityLog {
+  id         Int          @id @default(autoincrement())
+  type       ActivityType
+  action     String
+  details    String
+  entityType String?
+  entityId   String?
+  userId     String?
+  user       User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([type])
+  @@index([createdAt])
+  @@index([userId])
+  @@index([entityType, entityId])
+}
+
+// ==========================================
 // KLARO PATIENT MANAGEMENT
 // ==========================================
 
 model Patient {
-  id            Int            @id @default(autoincrement())
-  studentId     String         @unique
+  id            Int       @id @default(autoincrement())
+  studentId     String    @unique
   firstName     String
   middleName    String?
   lastName      String
@@ -110,13 +146,16 @@ model Patient {
   section       String?
   contactNumber String?
   address       String?
+  program       String?
+  isArchived    Boolean   @default(false)
+  archivedAt    DateTime?
 
   clinicRecords  ClinicRecord[]
   documents      Document[]
   visitationLogs VisitationLog[]
 
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // ==========================================
@@ -136,10 +175,10 @@ model ClinicRecord {
   medication     String?
   remarks        String?
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  patient        Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
 }
 
 // ==========================================
@@ -148,7 +187,8 @@ model ClinicRecord {
 
 model VisitationLog {
   id               Int      @id @default(autoincrement())
-  patientId        Int
+  patientId        Int?
+  visitorName      String?
   visitDate        DateTime
   timeIn           String
   courseYearBlock  String?
@@ -162,13 +202,79 @@ model VisitationLog {
   timeOut          String?
   nod              String?
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  patient          Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient              Patient?              @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  medicineTransactions MedicineTransaction[]
 
   @@index([patientId])
   @@index([visitDate])
+}
+
+model Medicine {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+
+  batches MedicineBatch[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model MedicineBatch {
+  id             Int      @id @default(autoincrement())
+  medicineId     Int
+  dateIn         DateTime
+  expirationDate DateTime
+  totalIn        Int
+  remaining      Int
+
+  medicine     Medicine              @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  transactions MedicineTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([medicineId])
+  @@index([expirationDate])
+}
+
+model MedicineTransaction {
+  id              Int                     @id @default(autoincrement())
+  batchId         Int
+  visitationLogId Int?
+  type            MedicineTransactionType
+  quantity        Int
+  notes           String?
+
+  batch         MedicineBatch  @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  visitationLog VisitationLog? @relation(fields: [visitationLogId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([batchId])
+  @@index([visitationLogId])
+  @@index([type])
+}
+
+model ClinicFolder {
+  id             Int    @id @default(autoincrement())
+  name           String
+  parentFolderId Int?
+
+  parentFolder ClinicFolder?  @relation("FolderHierarchy", fields: [parentFolderId], references: [id], onDelete: Restrict)
+  subfolders   ClinicFolder[] @relation("FolderHierarchy")
+  documents    Document[]
+
+  isArchived Boolean   @default(false)
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentFolderId])
+  @@index([isArchived])
 }
 
 // ==========================================
@@ -176,8 +282,9 @@ model VisitationLog {
 // ==========================================
 
 model Document {
-  id               Int        @id @default(autoincrement())
-  patientId        Int
+  id               Int     @id @default(autoincrement())
+  patientId        Int?
+  folderId         Int?
   fileName         String
   fileType         String
   fileSize         Int?
@@ -185,12 +292,20 @@ model Document {
   documentType     String?
   processingMethod String?
 
-  ocrResult        OCRResult?
+  isArchived Boolean   @default(false)
+  archivedAt DateTime?
 
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  ocrResult OCRResult?
 
-  patient          Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  folder  ClinicFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([patientId])
+  @@index([folderId])
+  @@index([isArchived])
 }
 
 // ==========================================
@@ -198,21 +313,21 @@ model Document {
 // ==========================================
 
 model OCRResult {
-  id               Int        @id @default(autoincrement())
-  documentId       Int        @unique
+  id               Int       @id @default(autoincrement())
+  documentId       Int       @unique
   originalText     String
   correctedText    String
   confidence       Float?
-  status           String     @default("REVIEW")
+  status           String    @default("REVIEW")
   processingMethod String?
   correctedAt      DateTime?
 
-  words            OCRWord[]
+  words OCRWord[]
 
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  document         Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
 }
 
 // ==========================================
@@ -220,17 +335,17 @@ model OCRResult {
 // ==========================================
 
 model OCRWord {
-  id               Int       @id @default(autoincrement())
-  ocrResultId      Int
-  originalWord     String
-  confidence       Float
-  isFlagged        Boolean   @default(false)
-  suggestedWord    String?
-  reviewDecision   String    @default("PENDING")
-  occurrences      Int       @default(1)
+  id             Int     @id @default(autoincrement())
+  ocrResultId    Int
+  originalWord   String
+  confidence     Float
+  isFlagged      Boolean @default(false)
+  suggestedWord  String?
+  reviewDecision String  @default("PENDING")
+  occurrences    Int     @default(1)
 
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  ocrResult        OCRResult @relation(fields: [ocrResultId], references: [id], onDelete: Cascade)
+  ocrResult OCRResult @relation(fields: [ocrResultId], references: [id], onDelete: Cascade)
 }

@@ -55,9 +55,14 @@ export const ModelName = {
   Session: 'Session',
   Account: 'Account',
   Verification: 'Verification',
+  ActivityLog: 'ActivityLog',
   Patient: 'Patient',
   ClinicRecord: 'ClinicRecord',
   VisitationLog: 'VisitationLog',
+  Medicine: 'Medicine',
+  MedicineBatch: 'MedicineBatch',
+  MedicineTransaction: 'MedicineTransaction',
+  ClinicFolder: 'ClinicFolder',
   Document: 'Document',
   OCRResult: 'OCRResult',
   OCRWord: 'OCRWord'
@@ -139,6 +144,20 @@ export const VerificationScalarFieldEnum = {
 export type VerificationScalarFieldEnum = (typeof VerificationScalarFieldEnum)[keyof typeof VerificationScalarFieldEnum]
 
 
+export const ActivityLogScalarFieldEnum = {
+  id: 'id',
+  type: 'type',
+  action: 'action',
+  details: 'details',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type ActivityLogScalarFieldEnum = (typeof ActivityLogScalarFieldEnum)[keyof typeof ActivityLogScalarFieldEnum]
+
+
 export const PatientScalarFieldEnum = {
   id: 'id',
   studentId: 'studentId',
@@ -152,6 +171,9 @@ export const PatientScalarFieldEnum = {
   section: 'section',
   contactNumber: 'contactNumber',
   address: 'address',
+  program: 'program',
+  isArchived: 'isArchived',
+  archivedAt: 'archivedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -181,6 +203,7 @@ export type ClinicRecordScalarFieldEnum = (typeof ClinicRecordScalarFieldEnum)[k
 export const VisitationLogScalarFieldEnum = {
   id: 'id',
   patientId: 'patientId',
+  visitorName: 'visitorName',
   visitDate: 'visitDate',
   timeIn: 'timeIn',
   courseYearBlock: 'courseYearBlock',
@@ -200,15 +223,68 @@ export const VisitationLogScalarFieldEnum = {
 export type VisitationLogScalarFieldEnum = (typeof VisitationLogScalarFieldEnum)[keyof typeof VisitationLogScalarFieldEnum]
 
 
+export const MedicineScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MedicineScalarFieldEnum = (typeof MedicineScalarFieldEnum)[keyof typeof MedicineScalarFieldEnum]
+
+
+export const MedicineBatchScalarFieldEnum = {
+  id: 'id',
+  medicineId: 'medicineId',
+  dateIn: 'dateIn',
+  expirationDate: 'expirationDate',
+  totalIn: 'totalIn',
+  remaining: 'remaining',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MedicineBatchScalarFieldEnum = (typeof MedicineBatchScalarFieldEnum)[keyof typeof MedicineBatchScalarFieldEnum]
+
+
+export const MedicineTransactionScalarFieldEnum = {
+  id: 'id',
+  batchId: 'batchId',
+  visitationLogId: 'visitationLogId',
+  type: 'type',
+  quantity: 'quantity',
+  notes: 'notes',
+  createdAt: 'createdAt'
+} as const
+
+export type MedicineTransactionScalarFieldEnum = (typeof MedicineTransactionScalarFieldEnum)[keyof typeof MedicineTransactionScalarFieldEnum]
+
+
+export const ClinicFolderScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  parentFolderId: 'parentFolderId',
+  isArchived: 'isArchived',
+  archivedAt: 'archivedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ClinicFolderScalarFieldEnum = (typeof ClinicFolderScalarFieldEnum)[keyof typeof ClinicFolderScalarFieldEnum]
+
+
 export const DocumentScalarFieldEnum = {
   id: 'id',
   patientId: 'patientId',
+  folderId: 'folderId',
   fileName: 'fileName',
   fileType: 'fileType',
   fileSize: 'fileSize',
   filePath: 'filePath',
   documentType: 'documentType',
   processingMethod: 'processingMethod',
+  isArchived: 'isArchived',
+  archivedAt: 'archivedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
