@@ -9,6 +9,7 @@ import cv2
 import time
 import math
 import statistics
+import traceback
 
 
 from structured_record import (
@@ -895,6 +896,7 @@ async def process_ocr(file: UploadFile = File(...)):
     except Exception as error:
 
         print(f"\nKLARO OCR ERROR: {error}")
+        traceback.print_exc()
 
         raise HTTPException(
             status_code=500,
