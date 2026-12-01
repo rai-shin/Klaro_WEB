@@ -81,7 +81,9 @@ ocr = PaddleOCR(
     use_doc_orientation_classify=False,
     use_doc_unwarping=False,
     use_textline_orientation=False,
-    engine="paddle"
+    engine="paddle",
+    enable_mkldnn=False,
+    cpu_threads=2
 )
 
 print("PaddleOCR model loaded successfully.")
