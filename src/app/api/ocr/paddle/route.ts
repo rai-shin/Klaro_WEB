@@ -47,19 +47,51 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const paddleFormData = new FormData();
-    paddleFormData.append("file", file);
+    // Use Undici's own FormData and fetch implementation.
+    const {
+      Agent,
+      fetch: undiciFetch,
+      FormData: UndiciFormData,
+    } = await import("undici");
 
-    const paddleResponse = await fetch(PADDLEOCR_URL, {
-      method: "POST",
-      body: paddleFormData,
-      cache: "no-store",
+    const paddleFormData = new UndiciFormData();
+
+    const fileBuffer = await file.arrayBuffer();
+
+    paddleFormData.append(
+      "file",
+      new Blob([fileBuffer], { type: file.type }),
+      file.name
+    );
+
+    const dispatcher = new Agent({
+      headersTimeout: 10 * 60 * 1000,
+      bodyTimeout: 10 * 60 * 1000,
     });
 
-    const contentType =
-      paddleResponse.headers.get("content-type") || "unknown";
+    let responseText: string;
+    let responseStatus: number;
+    let responseOk: boolean;
+    let contentType: string;
 
-    const responseText = await paddleResponse.text();
+    try {
+      const paddleResponse = await undiciFetch(PADDLEOCR_URL, {
+        method: "POST",
+        body: paddleFormData,
+        dispatcher,
+        signal: AbortSignal.timeout(10 * 60 * 1000),
+      });
+
+      responseStatus = paddleResponse.status;
+      responseOk = paddleResponse.ok;
+      contentType =
+        paddleResponse.headers.get("content-type") || "unknown";
+
+      // Read the response before closing the dispatcher.
+      responseText = await paddleResponse.text();
+    } finally {
+      await dispatcher.close();
+    }
 
     let paddleData: Record<string, unknown>;
 
@@ -69,7 +101,7 @@ export async function POST(request: NextRequest) {
       console.error(
         "[Klaro PaddleOCR] Service returned a non-JSON response:",
         {
-          status: paddleResponse.status,
+          status: responseStatus,
           contentType,
         }
       );
@@ -78,18 +110,18 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           message: "PaddleOCR service returned an invalid response.",
-          serviceStatus: paddleResponse.status,
+          serviceStatus: responseStatus,
           serviceContentType: contentType,
         },
         { status: 502 }
       );
     }
 
-    if (!paddleResponse.ok) {
+    if (!responseOk) {
       console.error(
         "[Klaro PaddleOCR] Service returned an HTTP error:",
         {
-          status: paddleResponse.status,
+          status: responseStatus,
           contentType,
         }
       );
@@ -106,7 +138,7 @@ export async function POST(request: NextRequest) {
           success: false,
           message: detail,
         },
-        { status: paddleResponse.status }
+        { status: responseStatus }
       );
     }
 
