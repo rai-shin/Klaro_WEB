@@ -10,6 +10,7 @@ import time
 import math
 import statistics
 import traceback
+from importlib.metadata import version
 
 
 from structured_record import (
@@ -50,6 +51,14 @@ CLAHE_TILE_GRID_SIZE = (8, 8)
 ADAPTIVE_BLOCK_SIZE = 11
 ADAPTIVE_C = 2
 
+
+
+print("\n========== KLARO RUNTIME VERSIONS ==========")
+print("Python:", os.sys.version)
+print("PaddlePaddle:", version("paddlepaddle"))
+print("PaddleOCR:", version("paddleocr"))
+print("NumPy:", version("numpy"))
+print("============================================\n")
 
 # ==========================================
 # PADDLEOCR INITIALIZATION
