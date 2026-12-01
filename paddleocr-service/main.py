@@ -1,17 +1,24 @@
 
+import os
+
+# Limit CPU threads for serverless execution.
+# Set these before importing PaddleOCR, PaddlePaddle, or OpenCV.
+os.environ["OMP_NUM_THREADS"] = "2"
+os.environ["MKL_NUM_THREADS"] = "2"
+
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from paddleocr import PaddleOCR
 import paddle
 from pathlib import Path
 import tempfile
 import shutil
-import os
 import cv2
 import time
 import math
 import statistics
 import traceback
 from importlib.metadata import version
+
 
 
 from structured_record import (
