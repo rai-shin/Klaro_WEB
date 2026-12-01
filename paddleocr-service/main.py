@@ -1,6 +1,7 @@
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from paddleocr import PaddleOCR
+import paddle
 from pathlib import Path
 import tempfile
 import shutil
@@ -58,6 +59,9 @@ print("Python:", os.sys.version)
 print("PaddlePaddle:", version("paddlepaddle"))
 print("PaddleOCR:", version("paddleocr"))
 print("NumPy:", version("numpy"))
+print("Paddle device:", paddle.device.get_device())
+print("CUDA compiled:", paddle.is_compiled_with_cuda())
+print("Paddle version:", paddle.__version__)
 print("============================================\n")
 
 # ==========================================
