@@ -4,6 +4,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import Image from "next/image";
+import clinovaLogo from "../../../clinova brand/Logo.png";
 
 type AuthMode = "login" | "signup";
 
@@ -30,52 +32,21 @@ function GoogleIcon() {
   );
 }
 
-function KlaroLogo({ light = false }: { light?: boolean }) {
+function ClinovaLogo() {
   return (
-    <div className="flex items-center gap-3">
-      <div
-        className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
-          light
-            ? "bg-white text-blue-700 shadow-lg shadow-blue-950/20"
-            : "bg-blue-600 text-white shadow-lg shadow-blue-600/20"
-        }`}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="h-6 w-6"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 3v18M3 12h18" />
-          <path d="m5 5 14 14M19 5 5 19" opacity=".45" />
-        </svg>
-      </div>
+    <div className="flex items-center gap-2">
+      <Image
+        src={clinovaLogo}
+        alt="Clinova logo"
+        width={64}
+        height={64}
+        className="h-16 w-16 object-contain"
+        priority
+      />
 
-      <div>
-        <p
-          className={`text-xl font-bold tracking-tight ${
-            light
-              ? "text-white"
-              : "text-slate-900 dark:text-white"
-          }`}
-        >
-          Klaro
-        </p>
-
-        <p
-          className={`text-xs ${
-            light
-              ? "text-blue-100"
-              : "text-slate-500 dark:text-slate-400"
-          }`}
-        >
-          School Clinic Records
-        </p>
-      </div>
+      <p className="text-5xl font-bold tracking-tight text-white">
+        Clinova
+      </p>
     </div>
   );
 }
@@ -88,29 +59,17 @@ export default function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notice, setNotice] = useState("");
-  const [noticeType, setNoticeType] = useState<"error" | "success">(
-    "error"
-  );
+  const [noticeType, setNoticeType] = useState<"error" | "success">("error");
 
   const isLogin = mode === "login";
 
   function changeMode(nextMode: AuthMode) {
-    if (
-      nextMode === mode ||
-      isTransitioning ||
-      isSubmitting
-    ) {
-      return;
-    }
+    if (nextMode === mode || isTransitioning || isSubmitting) return;
 
     setNotice("");
     setNoticeType("error");
 
-    if (
-      window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches
-    ) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setMode(nextMode);
       setShowPassword(false);
       return;
@@ -125,51 +84,35 @@ export default function AuthPage() {
     }, 170);
   }
 
-  async function handleSubmit(
-    event: FormEvent<HTMLFormElement>
-  ) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (isSubmitting) return;
 
     const formData = new FormData(event.currentTarget);
-
-    const email = String(
-      formData.get("email") ?? ""
-    ).trim();
-
-    const password = String(
-      formData.get("password") ?? ""
-    );
+    const email = String(formData.get("email") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
 
     setNotice("");
     setNoticeType("error");
     setIsSubmitting(true);
 
     try {
-      // ------------------------------------------
-      // LOGIN
-      // ------------------------------------------
-
       if (isLogin) {
-        const { error } =
-          await authClient.signIn.email({
-            email,
-            password,
-            rememberMe:
-              formData.get("rememberMe") === "on",
-          });
+        const { error } = await authClient.signIn.email({
+          email,
+          password,
+          rememberMe: formData.get("rememberMe") === "on",
+        });
 
         if (error) {
           setNotice(
-            error.message ||
-              "Unable to sign in. Please check your credentials."
+            error.message || "Unable to sign in. Please check your credentials."
           );
           return;
         }
 
-        const { data: sessionData } =
-          await authClient.getSession();
+        const { data: sessionData } = await authClient.getSession();
 
         if (!sessionData?.user) {
           setNotice(
@@ -178,37 +121,12 @@ export default function AuthPage() {
           return;
         }
 
-        // Prevent inactive accounts from continuing.
-        if (!sessionData.user.isActive) {
-          await authClient.signOut();
-
-          setNotice(
-            "Your account is pending administrator activation. Please contact your system administrator."
-          );
-
-          setNoticeType("error");
-          return;
-        }
-
-        const destination =
-          sessionData.user.role === "ADMIN"
-            ? "/admin/users"
-            : "/dashboard";
-
-        router.replace(destination);
+        router.replace("/dashboard");
         router.refresh();
-
         return;
       }
 
-      // ------------------------------------------
-      // SIGNUP
-      // ------------------------------------------
-
-      const name = String(
-        formData.get("name") ?? ""
-      ).trim();
-
+      const name = String(formData.get("name") ?? "").trim();
       const confirmPassword = String(
         formData.get("confirmPassword") ?? ""
       );
@@ -218,48 +136,29 @@ export default function AuthPage() {
         return;
       }
 
-      const { error } =
-        await authClient.signUp.email({
-          name,
-          email,
-          password,
-          callbackURL: "/auth",
-        });
+      const { error } = await authClient.signUp.email({
+        name,
+        email,
+        password,
+        callbackURL: "/auth",
+      });
 
       if (error) {
-        setNotice(
-          error.message ||
-            "Unable to create your account."
-        );
+        setNotice(error.message || "Unable to create your account.");
         return;
       }
 
-      // Sign out after registration so that an
-      // inactive account cannot remain logged in.
-      await authClient.signOut();
-
       setNoticeType("success");
-
       setNotice(
-        "Your account has been created successfully. It is now pending administrator activation. You can sign in after the system administrator activates your account."
+        "Your account has been created successfully. You can now sign in to access Klaro."
       );
     } catch (error) {
-      console.error(
-        "Authentication error:",
-        error
-      );
-
-      setNotice(
-        "Something went wrong. Please try again."
-      );
+      console.error("Authentication error:", error);
+      setNotice("Something went wrong. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   }
-
-  // ------------------------------------------
-  // GOOGLE SIGN-IN
-  // ------------------------------------------
 
   async function handleGoogleClick() {
     if (isSubmitting) return;
@@ -269,361 +168,309 @@ export default function AuthPage() {
     setIsSubmitting(true);
 
     try {
-      const { error } =
-        await authClient.signIn.social({
-          provider: "google",
-          callbackURL: "/auth/callback",
-        });
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/auth/callback",
+      });
 
       if (error) {
-        setNotice(
-          error.message ||
-            "Unable to sign in with Google."
-        );
-
+        setNotice(error.message || "Unable to sign in with Google.");
         setIsSubmitting(false);
       }
     } catch (error) {
-      console.error(
-        "Google sign-in error:",
-        error
-      );
-
-      setNotice(
-        "Google sign-in failed. Please try again."
-      );
-
+      console.error("Google sign-in error:", error);
+      setNotice("Google sign-in failed. Please try again.");
       setIsSubmitting(false);
     }
   }
-
-  // ------------------------------------------
-  // FORGOT PASSWORD
-  // ------------------------------------------
 
   function handleForgotPassword() {
     router.push("/auth/forgot-password");
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 font-[var(--font-geist-sans)] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <div className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-blue-950 via-blue-800 to-blue-500 px-4 py-10 font-[var(--font-geist-sans)] text-slate-900 sm:px-6">
+      {/* FULL-SCREEN BACKGROUND */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-blue-400/20 blur-3xl" />
 
-        {/* LEFT BRAND PANEL */}
-        <aside className="relative hidden items-center justify-center overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 px-12 lg:flex">
-          <div className="relative z-10">
-            <KlaroLogo light />
+        <div className="absolute -bottom-48 -right-32 h-[600px] w-[600px] rounded-full bg-sky-300/20 blur-3xl" />
+
+        <div className="absolute left-[15%] top-[15%] h-32 w-32 rounded-full border border-white/10" />
+
+        <div className="absolute bottom-[15%] right-[12%] h-48 w-48 rounded-full border border-white/10" />
+
+        <div className="absolute right-[18%] top-[12%] text-8xl font-light text-white/[0.07]">
+          +
+        </div>
+
+        <div className="absolute bottom-[12%] left-[18%] text-8xl font-light text-white/[0.07]">
+          +
+        </div>
+
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(15,23,42,0.18)_100%)]" />
+      </div>
+
+      {/* MAIN CONTENT: BRAND LEFT, AUTH CARD RIGHT */}
+      <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_420px] lg:gap-20">
+        {/* LEFT: CLINOVA BRANDING */}
+        <section className="flex flex-col items-center text-center lg:items-start lg:text-left">
+          <ClinovaLogo />
+
+          <div className="mt-8 max-w-xl">
+             <h1 className="text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
+                Clinic records and medicine stock, in one calm place.
+              </h1>
+
+            <p className="mt-5 max-w-lg text-sm leading-7 text-blue-100 sm:text-base">
+              OCR-based records and inventory management for the CMDI School Clinic.
+            </p>
           </div>
-        </aside>
+        </section>
 
-        {/* RIGHT AUTHENTICATION PANEL */}
-        <section className="flex min-h-screen items-center justify-center px-5 py-5 sm:px-8 lg:px-10">
-          <div className="w-full max-w-[440px]">
+        {/* RIGHT: AUTHENTICATION CARD */}
+        <section className="w-full max-w-[420px] justify-self-center lg:justify-self-end">
+          <div className="rounded-3xl border border-white/60 bg-white/95 p-6 shadow-2xl shadow-blue-950/30 backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 sm:p-7">
+            <div
+              key={mode}
+              className={`auth-form-stage ${
+                isTransitioning ? "is-exiting" : "is-entering"
+              }`}
+            >
+              {/* HEADING */}
+              <div className="mb-5">
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  {isLogin ? "Welcome back" : "Create your account"}
+                </h2>
 
-            {/* MOBILE BRAND */}
-            <div className="mb-5 lg:hidden">
-              <KlaroLogo />
-            </div>
+                <p className="mt-1.5 text-sm leading-5 text-slate-500 dark:text-slate-400">
+                  {isLogin
+                    ? "Sign in to access the clinic workspace."
+                    : "Create an account to get started with Klaro."}
+                </p>
+              </div>
 
-            {/* HEADING */}
-            <div className="mb-5">
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                {isLogin
-                  ? "Sign in to Klaro"
-                  : "Create your account"}
-              </h2>
-
-              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                {isLogin
-                  ? "Enter your account details to access the clinic workspace."
-                  : "Create an account to get started with Klaro. Administrator activation is required before access is granted."}
-              </p>
-            </div>
-
-            {/* AUTHENTICATION CARD */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/40 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/20 sm:p-6">
-              <div
-                key={mode}
-                className={`auth-form-stage ${
-                  isTransitioning
-                    ? "is-exiting"
-                    : "is-entering"
-                }`}
-              >
-                <form
-                  onSubmit={handleSubmit}
-                  className="space-y-3"
-                >
-
-                  {/* FULL NAME */}
-                  {!isLogin && (
-                    <div>
-                      <label
-                        htmlFor="fullName"
-                        className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
-                      >
-                        Full name
-                      </label>
-
-                      <input
-                        id="fullName"
-                        name="name"
-                        type="text"
-                        placeholder="Enter your full name"
-                        autoComplete="name"
-                        required
-                        disabled={isSubmitting}
-                        className="auth-input"
-                      />
-                    </div>
-                  )}
-
-                  {/* EMAIL */}
+              <form onSubmit={handleSubmit} className="space-y-3.5">
+                {/* FULL NAME */}
+                {!isLogin && (
                   <div>
                     <label
-                      htmlFor="email"
-                      className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                      htmlFor="fullName"
+                      className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
                     >
-                      Email address
+                      Full name
                     </label>
 
                     <input
-                      id="email"
-                      name="email"
-                      type="email"
-                      placeholder="you@example.com"
-                      autoComplete="email"
+                      id="fullName"
+                      name="name"
+                      type="text"
+                      placeholder="Enter your full name"
+                      autoComplete="name"
                       required
                       disabled={isSubmitting}
                       className="auth-input"
                     />
                   </div>
+                )}
 
-                  {/* PASSWORD */}
-                  <div>
-                    <label
-                      htmlFor="password"
-                      className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
-                    >
-                      Password
-                    </label>
-
-                    <div className="relative">
-                      <input
-                        id="password"
-                        name="password"
-                        type={
-                          showPassword
-                            ? "text"
-                            : "password"
-                        }
-                        placeholder="Enter your password"
-                        autoComplete={
-                          isLogin
-                            ? "current-password"
-                            : "new-password"
-                        }
-                        required
-                        minLength={8}
-                        disabled={isSubmitting}
-                        className="auth-input pr-20"
-                      />
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setShowPassword(!showPassword)
-                        }
-                        disabled={isSubmitting}
-                        className="absolute inset-y-0 right-0 flex items-center px-4 text-xs font-semibold text-slate-500 transition hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400"
-                      >
-                        {showPassword
-                          ? "Hide"
-                          : "Show"}
-                      </button>
-                    </div>
-
-                    {/* FORGOT PASSWORD */}
-                    {isLogin && (
-                      <div className="mt-2 text-right">
-                        <button
-                          type="button"
-                          onClick={handleForgotPassword}
-                          disabled={isSubmitting}
-                          className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 disabled:opacity-50 dark:text-blue-400 dark:hover:text-blue-300"
-                        >
-                          Forgot password?
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* CONFIRM PASSWORD */}
-                  {!isLogin && (
-                    <div>
-                      <label
-                        htmlFor="confirmPassword"
-                        className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
-                      >
-                        Confirm password
-                      </label>
-
-                      <input
-                        id="confirmPassword"
-                        name="confirmPassword"
-                        type={
-                          showPassword
-                            ? "text"
-                            : "password"
-                        }
-                        placeholder="Re-enter your password"
-                        autoComplete="new-password"
-                        required
-                        minLength={8}
-                        disabled={isSubmitting}
-                        className="auth-input"
-                      />
-                    </div>
-                  )}
-
-                  {/* REMEMBER ME */}
-                  {isLogin && (
-                    <label className="flex cursor-pointer items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        name="rememberMe"
-                        disabled={isSubmitting}
-                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-800"
-                      />
-
-                      <span className="text-sm text-slate-600 dark:text-slate-400">
-                        Remember me
-                      </span>
-                    </label>
-                  )}
-
-                  {/* NOTIFICATION */}
-                  {notice && (
-                    <div
-                      role="alert"
-                      aria-live="polite"
-                      className={`rounded-xl border px-4 py-3 text-sm leading-5 ${
-                        noticeType === "success"
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
-                          : "border-blue-100 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/70 dark:text-blue-300"
-                      }`}
-                    >
-                      {noticeType === "success" && (
-                        <div className="mb-2 flex items-center gap-2 font-semibold">
-                          <svg
-                            viewBox="0 0 24 24"
-                            className="h-5 w-5 shrink-0"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                          >
-                            <path d="M20 6 9 17l-5-5" />
-                          </svg>
-
-                          Registration successful
-                        </div>
-                      )}
-
-                      {notice}
-                    </div>
-                  )}
-
-                  {/* SUBMIT */}
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-blue-600/30 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70"
+                {/* EMAIL */}
+                <div>
+                  <label
+                    htmlFor="email"
+                    className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
                   >
-                    {isSubmitting
-                      ? "Please wait..."
-                      : isLogin
-                        ? "Sign in"
-                        : "Create account"}
+                    Email address
+                  </label>
 
-                    {!isSubmitting && (
-                      <svg
-                        viewBox="0 0 24 24"
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M5 12h14M12 5l7 7-7 7" />
-                      </svg>
-                    )}
-                  </button>
-                </form>
-
-                {/* DIVIDER */}
-                <div className="my-4 flex items-center gap-4">
-                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-
-                  <span className="text-xs font-medium text-slate-400">
-                    OR CONTINUE WITH
-                  </span>
-
-                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    required
+                    disabled={isSubmitting}
+                    className="auth-input"
+                  />
                 </div>
 
-                {/* GOOGLE BUTTON */}
-                <button
-                  type="button"
-                  onClick={handleGoogleClick}
-                  disabled={isSubmitting}
-                  className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  <GoogleIcon />
-                  {isSubmitting
-                    ? "Connecting to Google..."
-                    : "Continue with Google"}
-                </button>
-              </div>
-
-              {/* LOGIN / SIGNUP SWITCH */}
-              <div className="mt-5 border-t border-slate-100 pt-4 text-center dark:border-slate-800">
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {isLogin
-                    ? "Don't have an account?"
-                    : "Already have an account?"}{" "}
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      changeMode(
-                        isLogin
-                          ? "signup"
-                          : "login"
-                      )
-                    }
-                    disabled={
-                      isTransitioning ||
-                      isSubmitting
-                    }
-                    className="font-semibold text-blue-600 transition hover:text-blue-700 disabled:opacity-50 dark:text-blue-400 dark:hover:text-blue-300"
+                {/* PASSWORD */}
+                <div>
+                  <label
+                    htmlFor="password"
+                    className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
                   >
-                    {isLogin
-                      ? "Create an account"
-                      : "Sign in"}
-                  </button>
-                </p>
+                    Password
+                  </label>
+
+                  <div className="relative">
+                    <input
+                      id="password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Enter your password"
+                      autoComplete={
+                        isLogin ? "current-password" : "new-password"
+                      }
+                      required
+                      minLength={8}
+                      disabled={isSubmitting}
+                      className="auth-input pr-16"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      disabled={isSubmitting}
+                      className="absolute inset-y-0 right-0 flex items-center px-3 text-xs font-semibold text-blue-700 transition hover:text-blue-800 disabled:opacity-50 dark:text-blue-400"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+
+                  {/* FORGOT PASSWORD */}
+                  {isLogin && (
+                    <div className="mt-2 text-right">
+                      <button
+                        type="button"
+                        onClick={handleForgotPassword}
+                        disabled={isSubmitting}
+                        className="text-xs font-semibold text-blue-700 transition hover:text-blue-800 disabled:opacity-50 dark:text-blue-400"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* CONFIRM PASSWORD */}
+                {!isLogin && (
+                  <div>
+                    <label
+                      htmlFor="confirmPassword"
+                      className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      Confirm password
+                    </label>
+
+                    <input
+                      id="confirmPassword"
+                      name="confirmPassword"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Re-enter your password"
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      disabled={isSubmitting}
+                      className="auth-input"
+                    />
+                  </div>
+                )}
+
+                {/* REMEMBER ME */}
+                {isLogin && (
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      name="rememberMe"
+                      disabled={isSubmitting}
+                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-800"
+                    />
+
+                    <span className="text-xs text-slate-600 dark:text-slate-400">
+                      Remember me
+                    </span>
+                  </label>
+                )}
+
+                {/* NOTIFICATION */}
+                {notice && (
+                  <div
+                    role="alert"
+                    aria-live="polite"
+                    className={`rounded-xl border px-3 py-2.5 text-xs leading-5 ${
+                      noticeType === "success"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                        : "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+                    }`}
+                  >
+                    {notice}
+                  </div>
+                )}
+
+                {/* SUBMIT */}
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-700/20 transition hover:-translate-y-0.5 hover:bg-blue-800 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {isSubmitting
+                    ? "Please wait..."
+                    : isLogin
+                      ? "Sign in"
+                      : "Create account"}
+
+                  {!isSubmitting && (
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  )}
+                </button>
+              </form>
+
+              {/* DIVIDER */}
+              <div className="my-4 flex items-center gap-3">
+                <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+
+                <span className="text-[10px] font-medium tracking-wider text-slate-400">
+                  OR CONTINUE WITH
+                </span>
+
+                <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
               </div>
+
+              {/* GOOGLE BUTTON */}
+              <button
+                type="button"
+                onClick={handleGoogleClick}
+                disabled={isSubmitting}
+                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <GoogleIcon />
+
+                {isSubmitting
+                  ? "Connecting to Google..."
+                  : "Continue with Google"}
+              </button>
             </div>
 
-            {/* FOOTER */}
-            <p className="mt-4 text-center text-xs text-slate-400 dark:text-slate-500">
-              Klaro · School Clinic Document Management System
-            </p>
+            {/* LOGIN / SIGNUP SWITCH */}
+            <div className="mt-4 border-t border-slate-100 pt-4 text-center dark:border-slate-800">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isLogin
+                  ? "Don't have an account?"
+                  : "Already have an account?"}{" "}
+
+                <button
+                  type="button"
+                  onClick={() => changeMode(isLogin ? "signup" : "login")}
+                  disabled={isTransitioning || isSubmitting}
+                  className="font-semibold text-blue-700 transition hover:text-blue-800 disabled:opacity-50 dark:text-blue-400"
+                >
+                  {isLogin ? "Create an account" : "Sign in"}
+                </button>
+              </p>
+            </div>
           </div>
         </section>
       </div>

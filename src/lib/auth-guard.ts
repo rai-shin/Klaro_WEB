@@ -19,15 +19,6 @@ export async function requireSession() {
     redirect("/auth");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { isActive: true },
-  });
-
-  if (!user?.isActive) {
-    redirect("/auth?error=account_inactive");
-  }
-
   return session;
 }
 
@@ -38,18 +29,6 @@ export async function requireApiSession() {
     return Response.json(
       { error: "Unauthorized. Please log in." },
       { status: 401 }
-    );
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { isActive: true },
-  });
-
-  if (!user?.isActive) {
-    return Response.json(
-      { error: "Your account is inactive. Contact the system administrator." },
-      { status: 403 }
     );
   }
 
@@ -67,11 +46,10 @@ export async function requireAdmin() {
     where: { id: session.user.id },
     select: {
       role: true,
-      isActive: true,
     },
   });
 
-  if (!user?.isActive || user.role !== "ADMIN") {
+  if (user?.role !== "ADMIN") {
     redirect("/auth?error=unauthorized");
   }
 
@@ -92,11 +70,10 @@ export async function requireApiAdmin() {
     where: { id: session.user.id },
     select: {
       role: true,
-      isActive: true,
     },
   });
 
-  if (!user?.isActive || user.role !== "ADMIN") {
+  if (user?.role !== "ADMIN") {
     return Response.json(
       { error: "Forbidden. Administrator access is required." },
       { status: 403 }

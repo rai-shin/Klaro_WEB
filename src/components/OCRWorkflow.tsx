@@ -2014,6 +2014,8 @@ async function processImage() {
       }
 
       setStatus("complete");
+      setReviewFinished(false);
+      setReviewOpen(true);
     } catch (error) {
       console.error(
         "Document processing error:",
@@ -2572,6 +2574,13 @@ async function processImage() {
       setSaveMessage(
         "Document, OCR result, and confidence-based review data successfully saved to PostgreSQL."
       );
+
+      setReviewOpen(false);
+      setReviewFinished(false);
+
+      if (embedded && patientId) {
+        window.location.assign(`/patients/${patientId}`);
+      }
     } catch (error) {
       console.error(
         "Save OCR error:",
@@ -2953,86 +2962,18 @@ async function processImage() {
             {status === "complete" && (
               <>
 
-                <section className="mb-6 rounded-xl border border-blue-200 bg-white p-4 shadow-sm sm:p-6">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wider text-blue-600">OCR Review</p>
-                      <h2 className="mt-1 text-lg font-bold text-gray-800">Review your extracted document</h2>
-                      <p className="mt-0.5 text-xs leading-5 text-gray-500">Open the original copy and flagged digital copy before finalizing the result.</p>
-                    </div>
-                    <button type="button" onClick={() => setReviewOpen(true)} className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700">
-                      Review OCR
-                    </button>
-                  </div>
-                </section>
-
                 {reviewOpen && (
                   <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/50 p-2 sm:p-4">
                     <div className="relative flex h-[min(92vh,760px)] max-h-[92vh] w-full max-w-6xl flex-col overflow-visible rounded-2xl bg-white shadow-2xl">
                       <div className="sticky top-0 z-50 flex shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 py-3 shadow-sm sm:px-5">
                         <div>
                           <p className="text-xs font-bold uppercase tracking-wider text-blue-600">OCR Review Window</p>
-                          <h2 className="text-lg font-bold text-gray-800">Original Copy & Digital Review</h2>
+                          <h2 className="text-lg font-bold text-gray-800">Interactive Digital Review</h2>
                         </div>
                         <button type="button" onClick={() => setReviewOpen(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-gray-500 hover:bg-gray-100">Close</button>
                       </div>
                       <div className="relative z-0 min-h-0 flex-1 overflow-y-auto overflow-x-visible p-2 sm:p-3">
-                        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
-
-                {/* LAYER 1 */}
-
-                <section className="mb-2 min-w-0 overflow-visible rounded-lg border border-gray-200 bg-white">
-
-                  <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
-
-                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
-                      Layer 1
-                    </p>
-
-                    <h2 className="mt-0.5 text-sm font-bold text-gray-800 sm:text-base">
-                      Original Copy
-                    </h2>
-
-                    <p className="mt-0.5 text-xs leading-5 text-gray-500">
-                      Original uploaded document, unchanged.
-                    </p>
-
-                  </div>
-
-                  <div className="p-3">
-
-                    {preview ? (
-                      <div className="overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
-
-                        <Image
-                          src={preview}
-                          alt="Original uploaded document"
-                          width={1000}
-                          height={1200}
-                          unoptimized
-                          className="mx-auto h-auto max-h-[300px] w-full object-contain"
-                        />
-
-                      </div>
-                    ) : (
-                      <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-5 sm:p-6">
-
-                        <p className="text-sm font-medium text-gray-700">
-                          Original File Saved
-                        </p>
-
-                        {file && (
-                          <p className="mt-2 break-all text-sm text-gray-500">
-                            {file.name}
-                          </p>
-                        )}
-
-                      </div>
-                    )}
-
-                  </div>
-
-                </section>
+                        <div className="grid grid-cols-1 items-start gap-3">
 
                 {/* LAYER 2 */}
                 <section className="mb-3 min-w-0 overflow-visible rounded-xl border border-blue-200 bg-white">
@@ -3993,7 +3934,24 @@ async function processImage() {
 
                 {/* LAYER 3 */}
 
-                {reviewFinished && <section className="mb-6 overflow-hidden rounded-xl border border-green-200 bg-white shadow-sm">
+                {reviewFinished && (
+                  <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-black/50 p-2 sm:p-4">
+                    <div className="relative flex h-[min(92vh,800px)] max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                      <div className="flex shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 py-3 shadow-sm sm:px-5">
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-wider text-green-600">Final Review</p>
+                          <h2 className="text-lg font-bold text-gray-800">Layer 3 — Structured Final Copy</h2>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setReviewFinished(false)}
+                          className="rounded-lg px-3 py-2 text-sm font-semibold text-gray-500 hover:bg-gray-100"
+                        >
+                          Close
+                        </button>
+                      </div>
+                      <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-4">
+                        <section className="overflow-hidden rounded-xl border border-green-200 bg-white shadow-sm">
 
                   <div className="border-b border-green-100 bg-green-50 p-4 sm:p-6">
 
@@ -4590,7 +4548,7 @@ async function processImage() {
 
                     </div>
 
-                </section>}
+                        </section>
 
                 {/* SAVE */}
 
@@ -4627,6 +4585,12 @@ async function processImage() {
                   </div>
 
                 </section>
+
+                      </div>
+                    </div>
+                  </div>
+                )}
+
 
               </>
             )}

@@ -1,12 +1,17 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import Sidebar from "@/components/Sidebar";
 import OCRWorkflow from "@/components/OCRWorkflow";
+
+import { MEDICINE_DICTIONARY } from "@/lib/medicine-dictionary";
+import { createPortal } from "react-dom";
+
+import LoadingScreen from "@/components/LoadingScreen";
 
 type VisitationLog = {
   id: number;
@@ -170,10 +175,7 @@ export default function PatientDetailPage() {
     setIsEditing(true);
   }
 
-  function updateField(
-    field: keyof PatientForm,
-    value: string
-  ) {
+  function updateField(field: keyof PatientForm, value: string) {
     setForm((current) =>
       current ? { ...current, [field]: value } : current
     );
@@ -269,18 +271,15 @@ export default function PatientDetailPage() {
       setArchivingDocumentId(document.id);
       setDocumentError("");
 
-      const response = await fetch(
-        `/api/documents/${document.id}`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            isArchived: true,
-          }),
-        }
-      );
+      const response = await fetch(`/api/documents/${document.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          isArchived: true,
+        }),
+      });
 
       const data = await response.json();
 
@@ -316,14 +315,7 @@ export default function PatientDetailPage() {
   }
 
   if (loading) {
-    return (
-      <PageShell
-        sidebarOpen={sidebarOpen}
-        setSidebarOpen={setSidebarOpen}
-      >
-        <p className="text-sm text-[#64748B]">Loading patient...</p>
-      </PageShell>
-    );
+    return <LoadingScreen />;
   }
 
   if (error || !patient) {
@@ -353,14 +345,6 @@ export default function PatientDetailPage() {
     .filter(Boolean)
     .join(" ");
 
-  const initials = [
-    patient.firstName?.[0],
-    patient.lastName?.[0],
-  ]
-    .filter(Boolean)
-    .join("")
-    .toUpperCase();
-
   const activeDocuments = (patient.documents || []).filter(
     (document) => !document.isArchived
   );
@@ -387,50 +371,12 @@ export default function PatientDetailPage() {
               <span className="text-[#0F172A]">{fullName}</span>
             </div>
 
-            {/* PATIENT HEADER */}
-            <section className="mb-6 overflow-hidden rounded-xl border border-[#E1E7EF] bg-white shadow-sm">
-              <div className="h-2 bg-gradient-to-r from-[#1E4FD8] to-[#CDEEE6]" />
-
-              <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                <div className="flex min-w-0 items-center gap-4">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#E8F0F9] text-lg font-bold text-[#0F2F8F]">
-                    {initials || "P"}
-                  </div>
-
-                  <div className="min-w-0">
-                    <h1 className="break-words text-xl font-bold text-[#0F2F8F] sm:text-2xl">
-                      {fullName}
-                    </h1>
-
-                    <p className="mt-1 text-sm text-[#64748B]">
-                      {patient.studentId}
-                      {patient.program ? ` · ${patient.program}` : ""}
-                      {patient.grade ? ` · ${patient.grade}` : ""}
-                      {patient.section ? ` · ${patient.section}` : ""}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={
-                      isEditing
-                        ? savePatientChanges
-                        : startEditing
-                    }
-                    disabled={saving}
-                    className="rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {saving
-                      ? "Saving..."
-                      : isEditing
-                        ? "Save Changes"
-                        : "Edit info"}
-                  </button>
-                </div>
-              </div>
-            </section>
+            {/* PATIENT PROFILE TITLE */}
+            <div className="mb-6">
+              <h1 className="text-2xl font-bold text-[#0F2F8F] sm:text-3xl">
+                {fullName}&apos;s Profile
+              </h1>
+            </div>
 
             {/* PATIENT INFORMATION */}
             <section className="mb-6 rounded-xl border border-[#E1E7EF] bg-white p-5 shadow-sm sm:p-6">
@@ -444,11 +390,28 @@ export default function PatientDetailPage() {
                   </p>
                 </div>
 
-                {isEditing && (
-                  <span className="w-fit rounded-full bg-[#E8F0F9] px-3 py-1 text-xs font-medium text-[#1E4FD8]">
-                    Editing information
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {isEditing && (
+                    <span className="rounded-full bg-[#E8F0F9] px-3 py-1 text-xs font-medium text-[#1E4FD8]">
+                      Editing information
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={
+                      isEditing ? savePatientChanges : startEditing
+                    }
+                    disabled={saving}
+                    className="rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {saving
+                      ? "Saving..."
+                      : isEditing
+                        ? "Save Changes"
+                        : "Edit info"}
+                  </button>
+                </div>
               </div>
 
               {saveSuccess && (
@@ -703,7 +666,6 @@ function Info({
   );
 }
 
-
 function ClinicRecordsTab({
   documents,
   onSelectDocument,
@@ -717,6 +679,28 @@ function ClinicRecordsTab({
   archivingDocumentId: number | null;
   error: string;
 }) {
+  const ITEMS_PER_PAGE = 5;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(documents.length / ITEMS_PER_PAGE)
+  );
+
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
+
+  const paginatedDocuments = documents.slice(
+    startIndex,
+    startIndex + ITEMS_PER_PAGE
+  );
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
   return (
     <div>
       <div className="mb-5">
@@ -740,86 +724,437 @@ function ClinicRecordsTab({
           description="Uploaded records for this patient will appear here."
         />
       ) : (
-        <div className="divide-y divide-[#E1E7EF]">
-          {documents.map((document) => (
-            <div
-              key={document.id}
-              className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F0F9] text-[#1E4FD8]">
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M7 3.75h7l5 5v11.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"
-                    />
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M14 3.75v5h5M9 13h6M9 16.5h6"
-                    />
-                  </svg>
+        <>
+          <div className="divide-y divide-[#E1E7EF]">
+            {paginatedDocuments.map((document) => (
+              <div
+                key={document.id}
+                className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F0F9] text-[#1E4FD8]">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-5 w-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M7 3.75h7l5 5v11.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"
+                      />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M14 3.75v5h5M9 13h6M9 16.5h6"
+                      />
+                    </svg>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="break-all text-sm font-semibold text-[#0F172A]">
+                      {document.fileName}
+                    </p>
+
+                    <p className="mt-1 text-xs text-[#64748B]">
+                      Uploaded{" "}
+                      {new Date(document.createdAt).toLocaleString()}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="min-w-0">
-                  <p className="break-all text-sm font-semibold text-[#0F172A]">
-                    {document.fileName}
-                  </p>
+                <div className="flex shrink-0 items-center gap-2 pl-[52px] sm:pl-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelectDocument(document)}
+                    className="rounded-lg bg-[#1E4FD8] px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                  >
+                    View
+                  </button>
 
-                  <p className="mt-1 text-xs text-[#64748B]">
-                    Uploaded{" "}
-                    {new Date(document.createdAt).toLocaleString()}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onArchiveDocument(document)}
+                    disabled={archivingDocumentId === document.id}
+                    className="rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {archivingDocumentId === document.id
+                      ? "Archiving..."
+                      : "Archive"}
+                  </button>
                 </div>
               </div>
+            ))}
+          </div>
 
-              <div className="flex shrink-0 items-center gap-2 pl-[52px] sm:pl-0">
+          {totalPages > 1 && (
+            <div className="mt-5 flex flex-col gap-3 border-t border-[#E1E7EF] pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-[#64748B]">
+                Showing {startIndex + 1}–
+                {Math.min(startIndex + ITEMS_PER_PAGE, documents.length)} of{" "}
+                {documents.length} records
+              </p>
+
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => onSelectDocument(document)}
-                  className="rounded-lg bg-[#1E4FD8] px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                  onClick={() =>
+                    setCurrentPage((page) => Math.max(1, page - 1))
+                  }
+                  disabled={safeCurrentPage === 1}
+                  className="rounded-lg border border-[#E1E7EF] px-3 py-2 text-sm font-medium text-[#475569] transition hover:bg-[#F7F9FC] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  View
+                  Previous
                 </button>
 
+                <span className="px-2 text-sm font-medium text-[#475569]">
+                  Page {safeCurrentPage} of {totalPages}
+                </span>
+
                 <button
                   type="button"
-                  onClick={() => onArchiveDocument(document)}
-                  disabled={archivingDocumentId === document.id}
-                  className="rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() =>
+                    setCurrentPage((page) =>
+                      Math.min(totalPages, page + 1)
+                    )
+                  }
+                  disabled={safeCurrentPage === totalPages}
+                  className="rounded-lg border border-[#E1E7EF] px-3 py-2 text-sm font-medium text-[#475569] transition hover:bg-[#F7F9FC] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  {archivingDocumentId === document.id
-                    ? "Archiving..."
-                    : "Archive"}
+                  Next
                 </button>
               </div>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );
 }
+
+
 
 function VisitationTab({
   records,
 }: {
   records: VisitationLog[];
 }) {
+  const ITEMS_PER_PAGE = 5;
+
+  type FilterType = "complaint" | "medicine" | "nurse";
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [dateSort, setDateSort] = useState<"asc" | "desc">("desc");
+
+  const [complaintFilter, setComplaintFilter] = useState("");
+  const [medicineFilter, setMedicineFilter] = useState("");
+  const [nurseFilter, setNurseFilter] = useState("");
+
+  const [openFilter, setOpenFilter] = useState<FilterType | null>(null);
+  const [filterPosition, setFilterPosition] = useState({
+    top: 0,
+    left: 0,
+  });
+
+  const filterButtonRefs = useRef<
+    Record<FilterType, HTMLButtonElement | null>
+  >({
+    complaint: null,
+    medicine: null,
+    nurse: null,
+  });
+
+  function toggleFilter(filter: FilterType) {
+    if (openFilter === filter) {
+      setOpenFilter(null);
+      return;
+    }
+
+    setOpenFilter(filter);
+  }
+
+  const filteredRecords = records
+    .filter((record) => {
+      const complaintMatches =
+        !complaintFilter.trim() ||
+        (record.complaint || "")
+          .toLowerCase()
+          .includes(complaintFilter.trim().toLowerCase());
+
+      const medicineMatches =
+        !medicineFilter ||
+        (record.medicineGiven || "").trim().toLowerCase() ===
+          medicineFilter.trim().toLowerCase();
+
+      const nurseMatches =
+        !nurseFilter.trim() ||
+        (record.nod || "")
+          .toLowerCase()
+          .includes(nurseFilter.trim().toLowerCase());
+
+      return complaintMatches && medicineMatches && nurseMatches;
+    })
+    .sort((a, b) => {
+      const dateA = a.visitDate
+        ? new Date(`${a.visitDate.slice(0, 10)}T00:00:00`).getTime()
+        : 0;
+
+      const dateB = b.visitDate
+        ? new Date(`${b.visitDate.slice(0, 10)}T00:00:00`).getTime()
+        : 0;
+
+      return dateSort === "asc"
+        ? dateA - dateB
+        : dateB - dateA;
+    });
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredRecords.length / ITEMS_PER_PAGE)
+  );
+
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
+
+  const paginatedRecords = filteredRecords.slice(
+    startIndex,
+    startIndex + ITEMS_PER_PAGE
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [complaintFilter, medicineFilter, nurseFilter, dateSort]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  // Keep the popup attached to its filter button.
+  useLayoutEffect(() => {
+    if (!openFilter) return;
+
+    const updateFilterPosition = () => {
+      const button = filterButtonRefs.current[openFilter];
+
+      if (!button || !button.isConnected) return;
+
+      const rect = button.getBoundingClientRect();
+      const popupWidth = 256;
+
+      setFilterPosition({
+        top: rect.bottom + 8,
+        left: Math.max(
+          8,
+          Math.min(rect.left, window.innerWidth - popupWidth - 8)
+        ),
+      });
+    };
+
+    updateFilterPosition();
+
+    window.addEventListener("scroll", updateFilterPosition, true);
+    window.addEventListener("resize", updateFilterPosition);
+
+    const observer = new ResizeObserver(updateFilterPosition);
+
+    const button = filterButtonRefs.current[openFilter];
+
+    if (button) {
+      observer.observe(button);
+    }
+
+    return () => {
+      window.removeEventListener("scroll", updateFilterPosition, true);
+      window.removeEventListener("resize", updateFilterPosition);
+      observer.disconnect();
+    };
+  }, [
+    openFilter,
+    complaintFilter,
+    medicineFilter,
+    nurseFilter,
+    currentPage,
+    filteredRecords.length,
+  ]);
+
+  function FilterIcon({ active }: { active: boolean }) {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className={`h-4 w-4 ${
+          active ? "text-[#1E4FD8]" : "text-[#64748B]"
+        }`}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        aria-hidden="true"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M4 6h16M7 12h10m-7 6h4"
+        />
+      </svg>
+    );
+  }
+
+  const filterPopup =
+    openFilter && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            style={{
+              position: "fixed",
+              top: filterPosition.top,
+              left: filterPosition.left,
+              width: 256,
+              zIndex: 9999,
+            }}
+            className="rounded-xl border border-[#E1E7EF] bg-white p-4 shadow-xl"
+          >
+            {openFilter === "complaint" && (
+              <>
+                <label className="mb-2 block text-xs font-semibold text-[#475569]">
+                  Filter by complaint
+                </label>
+
+                <input
+                  type="text"
+                  autoFocus
+                  value={complaintFilter}
+                  onChange={(event) => {
+                    setComplaintFilter(event.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search complaint..."
+                  className="w-full rounded-lg border border-[#E1E7EF] px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1E4FD8] focus:ring-2 focus:ring-blue-100"
+                />
+
+                <div className="mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setComplaintFilter("");
+                      setCurrentPage(1);
+                    }}
+                    className="rounded-lg px-3 py-2 text-xs font-medium text-[#64748B] hover:bg-[#F7F9FC]"
+                  >
+                    Clear
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setOpenFilter(null)}
+                    className="rounded-lg bg-[#1E4FD8] px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    Done
+                  </button>
+                </div>
+              </>
+            )}
+
+            {openFilter === "medicine" && (
+              <>
+                <label className="mb-2 block text-xs font-semibold text-[#475569]">
+                  Filter by medicine
+                </label>
+
+                <select
+                  value={medicineFilter}
+                  onChange={(event) => {
+                    setMedicineFilter(event.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="w-full rounded-lg border border-[#E1E7EF] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1E4FD8] focus:ring-2 focus:ring-blue-100"
+                >
+                  <option value="">All medicines</option>
+
+                  {MEDICINE_DICTIONARY.map((medicine) => (
+                    <option key={medicine} value={medicine}>
+                      {medicine}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMedicineFilter("");
+                      setCurrentPage(1);
+                    }}
+                    className="rounded-lg px-3 py-2 text-xs font-medium text-[#64748B] hover:bg-[#F7F9FC]"
+                  >
+                    Clear
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setOpenFilter(null)}
+                    className="rounded-lg bg-[#1E4FD8] px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    Done
+                  </button>
+                </div>
+              </>
+            )}
+
+            {openFilter === "nurse" && (
+              <>
+                <label className="mb-2 block text-xs font-semibold text-[#475569]">
+                  Filter by nurse
+                </label>
+
+                <input
+                  type="text"
+                  autoFocus
+                  value={nurseFilter}
+                  onChange={(event) => {
+                    setNurseFilter(event.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search nurse..."
+                  className="w-full rounded-lg border border-[#E1E7EF] px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1E4FD8] focus:ring-2 focus:ring-blue-100"
+                />
+
+                <div className="mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNurseFilter("");
+                      setCurrentPage(1);
+                    }}
+                    className="rounded-lg px-3 py-2 text-xs font-medium text-[#64748B] hover:bg-[#F7F9FC]"
+                  >
+                    Clear
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setOpenFilter(null)}
+                    className="rounded-lg bg-[#1E4FD8] px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    Done
+                  </button>
+                </div>
+              </>
+            )}
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <div>
       <div className="mb-5">
         <h2 className="text-lg font-semibold text-[#0F2F8F]">
           Visitation log
         </h2>
+
         <p className="mt-1 text-sm text-[#64748B]">
           Records entered through the Visitation Log.
         </p>
@@ -831,70 +1166,201 @@ function VisitationTab({
           description="Saved visitation records for this patient will appear here."
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#E1E7EF]">
-          <table className="w-full min-w-[760px] border-collapse text-left">
-            <thead className="bg-[#F8FAFD]">
-              <tr className="border-b border-[#E1E7EF]">
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">
-                  Date
-                </th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">
-                  Complaint
-                </th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">
-                  Medicine Given
-                </th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">
-                  Time In / Out
-                </th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">
-                  Nurse
-                </th>
-              </tr>
-            </thead>
+        <>
+          <div className="overflow-x-auto rounded-xl border border-[#E1E7EF]">
+            <table className="w-full min-w-[850px] border-collapse text-left">
+              <thead className="bg-[#F8FAFD]">
+                <tr className="border-b border-[#E1E7EF]">
+                  <th className="whitespace-nowrap px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDateSort((current) =>
+                          current === "asc" ? "desc" : "asc"
+                        )
+                      }
+                      className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#64748B] transition hover:text-[#1E4FD8]"
+                    >
+                      Date
+                      <span className="text-sm">
+                        {dateSort === "asc" ? "↑" : "↓"}
+                      </span>
+                    </button>
+                  </th>
 
-            <tbody className="divide-y divide-[#E1E7EF]">
-              {records.map((record) => (
-                <tr
-                  key={record.id}
-                  className="transition hover:bg-[#F8FAFD]"
-                >
-                  <td className="whitespace-nowrap px-4 py-4 text-sm text-[#475569]">
-                    {record.visitDate
-                      ? new Date(
-                          `${record.visitDate.slice(0, 10)}T00:00:00`
-                        ).toLocaleDateString()
-                      : "—"}
-                  </td>
+                  <th className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+                        Complaint
+                      </span>
 
-                  <td className="px-4 py-4 text-sm text-[#0F172A]">
-                    {record.complaint || "—"}
-                  </td>
+                      <button
+                        ref={(element) => {
+                          filterButtonRefs.current.complaint = element;
+                        }}
+                        type="button"
+                        onClick={() => toggleFilter("complaint")}
+                        aria-label="Filter complaint"
+                        className={`rounded-md p-1.5 transition hover:bg-[#E8F0F9] ${
+                          complaintFilter ? "bg-blue-50" : ""
+                        }`}
+                      >
+                        <FilterIcon active={!!complaintFilter} />
+                      </button>
+                    </div>
+                  </th>
 
-                  <td className="px-4 py-4 text-sm text-[#0F172A]">
-                    {record.medicineGiven
-                      ? `${record.medicineGiven}${
-                          record.quantity ? ` × ${record.quantity}` : ""
-                        }`
-                      : "—"}
-                  </td>
+                  <th className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+                        Medicine Given
+                      </span>
 
-                  <td className="whitespace-nowrap px-4 py-4 text-sm text-[#475569]">
-                    {record.timeIn || "—"} / {record.timeOut || "—"}
-                  </td>
+                      <button
+                        ref={(element) => {
+                          filterButtonRefs.current.medicine = element;
+                        }}
+                        type="button"
+                        onClick={() => toggleFilter("medicine")}
+                        aria-label="Filter medicine"
+                        className={`rounded-md p-1.5 transition hover:bg-[#E8F0F9] ${
+                          medicineFilter ? "bg-blue-50" : ""
+                        }`}
+                      >
+                        <FilterIcon active={!!medicineFilter} />
+                      </button>
+                    </div>
+                  </th>
 
-                  <td className="px-4 py-4 text-sm text-[#0F172A]">
-                    {record.nod || "—"}
-                  </td>
+                  <th className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+                    Time In / Out
+                  </th>
+
+                  <th className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+                        Nurse
+                      </span>
+
+                      <button
+                        ref={(element) => {
+                          filterButtonRefs.current.nurse = element;
+                        }}
+                        type="button"
+                        onClick={() => toggleFilter("nurse")}
+                        aria-label="Filter nurse"
+                        className={`rounded-md p-1.5 transition hover:bg-[#E8F0F9] ${
+                          nurseFilter ? "bg-blue-50" : ""
+                        }`}
+                      >
+                        <FilterIcon active={!!nurseFilter} />
+                      </button>
+                    </div>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+
+              <tbody className="divide-y divide-[#E1E7EF]">
+                {paginatedRecords.map((record) => (
+                  <tr
+                    key={record.id}
+                    className="transition hover:bg-[#F8FAFD]"
+                  >
+                    <td className="whitespace-nowrap px-4 py-4 text-sm text-[#475569]">
+                      {record.visitDate
+                        ? new Date(
+                            `${record.visitDate.slice(0, 10)}T00:00:00`
+                          ).toLocaleDateString()
+                        : "—"}
+                    </td>
+
+                    <td className="px-4 py-4 text-sm text-[#0F172A]">
+                      {record.complaint || "—"}
+                    </td>
+
+                    <td className="px-4 py-4 text-sm text-[#0F172A]">
+                      {record.medicineGiven
+                        ? `${record.medicineGiven}${
+                            record.quantity ? ` × ${record.quantity}` : ""
+                          }`
+                        : "—"}
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-4 text-sm text-[#475569]">
+                      {record.timeIn || "—"} / {record.timeOut || "—"}
+                    </td>
+
+                    <td className="px-4 py-4 text-sm text-[#0F172A]">
+                      {record.nod || "—"}
+                    </td>
+                  </tr>
+                ))}
+
+                {paginatedRecords.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-4 py-8 text-center text-sm text-[#64748B]"
+                    >
+                      No visitation records match the selected filters.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {filteredRecords.length > 0 && (
+            <div className="mt-5 flex flex-col gap-3 border-t border-[#E1E7EF] pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-[#64748B]">
+                Showing {startIndex + 1}–
+                {Math.min(
+                  startIndex + ITEMS_PER_PAGE,
+                  filteredRecords.length
+                )}{" "}
+                of {filteredRecords.length} visits
+              </p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentPage((page) => Math.max(1, page - 1))
+                  }
+                  disabled={safeCurrentPage === 1}
+                  className="rounded-lg border border-[#E1E7EF] px-3 py-2 text-sm font-medium text-[#475569] transition hover:bg-[#F7F9FC] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Previous
+                </button>
+
+                <span className="px-2 text-sm font-medium text-[#475569]">
+                  Page {safeCurrentPage} of {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentPage((page) =>
+                      Math.min(totalPages, page + 1)
+                    )
+                  }
+                  disabled={safeCurrentPage === totalPages}
+                  className="rounded-lg border border-[#E1E7EF] px-3 py-2 text-sm font-medium text-[#475569] transition hover:bg-[#F7F9FC] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
+
+      {filterPopup}
     </div>
   );
 }
+
+
 
 function EmptyState({
   title,

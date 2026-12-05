@@ -1708,6 +1708,7 @@ export const VisitationLogScalarFieldEnum = {
   medicineGiven: 'medicineGiven',
   quantity: 'quantity',
   adviserInformed: 'adviserInformed',
+  adviserName: 'adviserName',
   guardianInformed: 'guardianInformed',
   finalEvaluation: 'finalEvaluation',
   timeOut: 'timeOut',

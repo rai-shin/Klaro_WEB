@@ -1,14 +1,13 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { FormEvent, useEffect, useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   Search,
-  SlidersHorizontal,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -17,12 +16,12 @@ import {
   Upload,
   Plus,
   Archive,
-  Eye,
   X,
   Users,
 } from "lucide-react";
 
 import AppLayout from "@/components/AppLayout";
+import LoadingScreen from "@/components/LoadingScreen";
 
 type Patient = {
   id: number;
@@ -44,48 +43,95 @@ type Patient = {
   updatedAt: string;
 };
 
+type FilterKey = "fullName" | "program" | "grade" | "section" | "gender";
+type ColumnFilters = Record<FilterKey, string>;
+
+type FilterPosition = {
+  top: number;
+  left: number;
+};
+
+type PatientForm = {
+  studentId: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  dateOfBirth: string;
+  age: string;
+  sex: string;
+  grade: string;
+  section: string;
+  contactNumber: string;
+  address: string;
+  program: string;
+};
+
 const ITEMS_PER_PAGE = 10;
+
+const INITIAL_FILTERS: ColumnFilters = {
+  fullName: "",
+  program: "",
+  grade: "",
+  section: "",
+  gender: "",
+};
+
+const INITIAL_PATIENT_FORM: PatientForm = {
+  studentId: "",
+  firstName: "",
+  middleName: "",
+  lastName: "",
+  dateOfBirth: "",
+  age: "",
+  sex: "",
+  grade: "",
+  section: "",
+  contactNumber: "",
+  address: "",
+  program: "",
+};
+
+const FILTER_LABELS: Record<FilterKey, string> = {
+  fullName: "Full Name",
+  program: "Program",
+  grade: "Year Level",
+  section: "Section",
+  gender: "Gender",
+};
 
 export default function PatientsPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [search, setSearch] = useState("");
-  const [programFilter, setProgramFilter] = useState("all");
-  const [yearLevelFilter, setYearLevelFilter] = useState("all");
-  const [genderFilter, setGenderFilter] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [error, setError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+
+  // COLUMN FILTER STATES
+  const [columnFilters, setColumnFilters] =
+    useState<ColumnFilters>(INITIAL_FILTERS);
+  const [openFilter, setOpenFilter] = useState<FilterKey | null>(null);
+  const [filterPosition, setFilterPosition] =
+    useState<FilterPosition | null>(null);
+
+  const filterPopupRef = useRef<HTMLDivElement>(null);
+  const filterInputRef = useRef<HTMLInputElement>(null);
 
   // IMPORT STATES
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
-  const [importPreview, setImportPreview] = useState<Record<string, unknown>[]>([]);
+  const [importPreview, setImportPreview] = useState<Record<string, unknown>[]>(
+    []
+  );
   const [importError, setImportError] = useState("");
 
-  // FILTER OPTIONS
-  const programOptions = Array.from(
-    new Set(
-      patients
-        .map((patient) => patient.program)
-        .filter((value): value is string => Boolean(value))
-    )
-  ).sort();
-
-  const yearLevelOptions = Array.from(
-    new Set(
-      patients
-        .map((patient) => patient.grade)
-        .filter((value): value is string => Boolean(value))
-    )
-  ).sort();
-
-  const genderOptions = Array.from(
-    new Set(
-      patients
-        .map((patient) => patient.sex)
-        .filter((value): value is string => Boolean(value))
-    )
-  ).sort();
+  // ADD PATIENT MODAL STATES
+  const [isAddPatientOpen, setIsAddPatientOpen] = useState(false);
+  const [isSavingPatient, setIsSavingPatient] = useState(false);
+  const [addPatientMessage, setAddPatientMessage] = useState("");
+  const [addPatientError, setAddPatientError] = useState("");
+  const [patientForm, setPatientForm] =
+    useState<PatientForm>(INITIAL_PATIENT_FORM);
 
   // FETCH PATIENTS
   async function fetchPatients() {
@@ -106,6 +152,7 @@ export default function PatientsPage() {
       setError("Unable to load patient records.");
     } finally {
       setLoading(false);
+      setIsInitialLoading(false);
     }
   }
 
@@ -150,6 +197,113 @@ export default function PatientsPage() {
     });
   }, []);
 
+  // OPEN FILTER POPUP
+  function handleOpenFilter(
+    field: FilterKey,
+    event: React.MouseEvent<HTMLButtonElement>
+  ) {
+    if (openFilter === field) {
+      setOpenFilter(null);
+      setFilterPosition(null);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const popupWidth = 240;
+    const viewportPadding = 12;
+
+    let left = rect.left;
+
+    if (left + popupWidth > window.innerWidth - viewportPadding) {
+      left = window.innerWidth - popupWidth - viewportPadding;
+    }
+
+    left = Math.max(viewportPadding, left);
+
+    setFilterPosition({
+      top: rect.bottom + 8,
+      left,
+    });
+
+    setOpenFilter(field);
+  }
+
+  // CLOSE FILTER POPUP
+  function closeFilterPopup() {
+    setOpenFilter(null);
+    setFilterPosition(null);
+  }
+
+  // CLOSE POPUP WHEN CLICKING OUTSIDE OR PRESSING ESCAPE
+  useEffect(() => {
+    if (!openFilter) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+
+      if (filterPopupRef.current?.contains(target)) return;
+
+      const filterButtons = document.querySelectorAll(
+        "[data-filter-trigger]"
+      );
+
+      for (const button of Array.from(filterButtons)) {
+        if (button.contains(target)) return;
+      }
+
+      closeFilterPopup();
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        closeFilterPopup();
+      }
+    }
+
+    function handleViewportChange() {
+      closeFilterPopup();
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("scroll", handleViewportChange, true);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("scroll", handleViewportChange, true);
+    };
+  }, [openFilter]);
+
+  // FOCUS FILTER INPUT WHEN POPUP OPENS
+  useEffect(() => {
+    if (openFilter) {
+      requestAnimationFrame(() => {
+        filterInputRef.current?.focus();
+      });
+    }
+  }, [openFilter]);
+
+  // UPDATE COLUMN FILTER
+  function handleColumnFilterChange(field: FilterKey, value: string) {
+    setColumnFilters((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+
+    setCurrentPage(1);
+  }
+
+  // CLEAR ALL COLUMN FILTERS
+  function clearAllFilters() {
+    setColumnFilters(INITIAL_FILTERS);
+    setSearch("");
+    setCurrentPage(1);
+    closeFilterPopup();
+  }
+
   // FILTER PATIENTS
   const filteredPatients = patients.filter((patient) => {
     const searchValue = search.toLowerCase().trim();
@@ -160,37 +314,48 @@ export default function PatientsPage() {
       } ${patient.lastName}`.toLowerCase();
 
     const matchesSearch =
+      !searchValue ||
       fullName.includes(searchValue) ||
       patient.studentId.toLowerCase().includes(searchValue) ||
       (patient.program ?? "").toLowerCase().includes(searchValue) ||
       (patient.grade ?? "").toLowerCase().includes(searchValue) ||
       (patient.section ?? "").toLowerCase().includes(searchValue);
 
-    const matchesProgram =
-      programFilter === "all" || patient.program === programFilter;
+    const matchesFullName = fullName.includes(
+      columnFilters.fullName.toLowerCase().trim()
+    );
 
-    const matchesYearLevel =
-      yearLevelFilter === "all" || patient.grade === yearLevelFilter;
+    const matchesProgram = (patient.program ?? "")
+      .toLowerCase()
+      .includes(columnFilters.program.toLowerCase().trim());
 
-    const matchesGender =
-      genderFilter === "all" || patient.sex === genderFilter;
+    const matchesGrade = (patient.grade ?? "")
+      .toLowerCase()
+      .includes(columnFilters.grade.toLowerCase().trim());
+
+    const matchesSection = (patient.section ?? "")
+      .toLowerCase()
+      .includes(columnFilters.section.toLowerCase().trim());
+
+    const matchesGender = (patient.sex ?? "")
+      .toLowerCase()
+      .includes(columnFilters.gender.toLowerCase().trim());
 
     return (
       matchesSearch &&
+      matchesFullName &&
       matchesProgram &&
-      matchesYearLevel &&
+      matchesGrade &&
+      matchesSection &&
       matchesGender
     );
   });
 
   // PAGINATION
   const totalPages = Math.ceil(filteredPatients.length / ITEMS_PER_PAGE);
-
   const validPage = Math.min(currentPage, Math.max(totalPages, 1));
-
   const startIndex = (validPage - 1) * ITEMS_PER_PAGE;
   const endIndex = startIndex + ITEMS_PER_PAGE;
-
   const paginatedPatients = filteredPatients.slice(startIndex, endIndex);
 
   // LOG EXPORT ACTIVITY
@@ -323,7 +488,6 @@ export default function PatientsPage() {
   // DISPLAY RANGE
   const showingStart =
     filteredPatients.length === 0 ? 0 : startIndex + 1;
-
   const showingEnd = Math.min(endIndex, filteredPatients.length);
 
   // IMPORT PREVIEW
@@ -480,6 +644,85 @@ export default function PatientsPage() {
     setImportFile(null);
   }
 
+  // ADD PATIENT FORM INPUT CHANGE
+  function handlePatientFormChange(
+    event: React.ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >
+  ) {
+    const { name, value } = event.target;
+
+    setPatientForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  }
+
+  // OPEN ADD PATIENT MODAL
+  function openAddPatientModal() {
+    setAddPatientError("");
+    setAddPatientMessage("");
+    setIsAddPatientOpen(true);
+  }
+
+  // CLOSE ADD PATIENT MODAL
+  function closeAddPatientModal() {
+    if (isSavingPatient) return;
+
+    setIsAddPatientOpen(false);
+    setAddPatientMessage("");
+    setAddPatientError("");
+  }
+
+  // SUBMIT ADD PATIENT FORM
+  async function handleAddPatientSubmit(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    setIsSavingPatient(true);
+    setAddPatientMessage("");
+    setAddPatientError("");
+
+    try {
+      const response = await fetch("/api/patients", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(patientForm),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to create patient.");
+      }
+
+      setAddPatientMessage("Patient successfully added.");
+
+      await fetchPatients();
+
+      setPatientForm({ ...INITIAL_PATIENT_FORM });
+      setCurrentPage(1);
+      setSearch("");
+      setColumnFilters(INITIAL_FILTERS);
+
+      window.setTimeout(() => {
+        setIsAddPatientOpen(false);
+        setAddPatientMessage("");
+      }, 800);
+    } catch (error) {
+      setAddPatientError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong."
+      );
+    } finally {
+      setIsSavingPatient(false);
+    }
+  }
+
   // PATIENT NAME
   function getPatientName(patient: Patient) {
     return [
@@ -498,14 +741,55 @@ export default function PatientsPage() {
     return `${firstInitial}${lastInitial}`.toUpperCase();
   }
 
+  // REUSABLE FILTERABLE TABLE HEADER
+  function renderFilterHeader(field: FilterKey) {
+    const isActive = columnFilters[field].trim() !== "";
+    const isOpen = openFilter === field;
+
+    return (
+      <th
+        key={field}
+        className="min-w-[145px] whitespace-nowrap px-4 py-3 text-left sm:px-5"
+      >
+        <button
+          type="button"
+          data-filter-trigger
+          onClick={(event) => handleOpenFilter(field, event)}
+          aria-expanded={isOpen}
+          aria-label={`Filter by ${FILTER_LABELS[field]}`}
+          className={`inline-flex items-center gap-2 rounded-md text-xs font-bold uppercase tracking-[0.06em] transition hover:text-[#1E4FD8] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E4FD8] ${
+            isActive || isOpen ? "text-[#1E4FD8]" : "text-[#475569]"
+          }`}
+        >
+          {FILTER_LABELS[field]}
+
+          <ChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${
+              isOpen ? "rotate-180" : ""
+            }`}
+          />
+
+          {isActive && (
+            <span className="h-1.5 w-1.5 rounded-full bg-[#1E4FD8]" />
+          )}
+        </button>
+      </th>
+    );
+  }
+
+  const hasActiveFilters =
+    search.trim() !== "" || Object.values(columnFilters).some(Boolean);
+
+  if (isInitialLoading) {
+    return <LoadingScreen />;
+  }
+
   return (
     <AppLayout>
       <div className="min-h-screen bg-[#F7F9FC] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl space-y-6">
-
           {/* PAGE HEADER */}
-
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight text-[#0F2F8F] sm:text-[28px]">
                 Patient List
@@ -516,10 +800,38 @@ export default function PatientsPage() {
               </p>
             </div>
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+            {/* TOOLBAR */}
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+              {/* SEARCH */}
+              <div className="relative w-full sm:w-[180px]">
+                <label htmlFor="patient-search" className="sr-only">
+                  Search patients
+                </label>
 
-              {/* EXPORT DROPDOWN */}
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4A607D]" />
 
+                <input
+                  id="patient-search"
+                  type="search"
+                  autoComplete="off"
+                  placeholder="Search patients..."
+                  value={search}
+                  onChange={(event) => handleSearchChange(event.target.value)}
+                  className="h-11 w-full rounded-lg border border-[#C5D5E8] bg-white pl-9 pr-3 text-sm text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC]"
+                />
+              </div>
+
+              {/* IMPORT */}
+              <button
+                type="button"
+                onClick={() => setIsImportOpen(true)}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#C5D5E8] bg-white px-5 text-sm font-semibold text-[#0F2F8F] transition hover:bg-[#F2F7FC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4FD8] sm:w-auto"
+              >
+                <Upload className="h-4 w-4" />
+                Import
+              </button>
+
+              {/* EXPORT */}
               <div className="relative w-full sm:w-auto">
                 <details className="group">
                   <summary className="flex h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-[#C5D5E8] bg-white px-5 text-sm font-semibold text-[#0F2F8F] transition hover:bg-[#F2F7FC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4FD8] sm:w-auto">
@@ -549,158 +861,19 @@ export default function PatientsPage() {
                 </details>
               </div>
 
-              {/* IMPORT MASTER LIST */}
-
+              {/* ADD PATIENT */}
               <button
                 type="button"
-                onClick={() => setIsImportOpen(true)}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#C5D5E8] bg-white px-5 text-sm font-semibold text-[#0F2F8F] transition hover:bg-[#F2F7FC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4FD8] sm:w-auto"
-              >
-                <Upload className="h-4 w-4" />
-                Import Master List
-              </button>
-
-              {/* ARCHIVED PATIENTS */}
-
-              <Link
-                href="/patients/archived"
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#C5D5E8] bg-white px-5 text-sm font-semibold text-[#0F2F8F] transition hover:bg-[#F2F7FC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4FD8] sm:w-auto"
-              >
-                <Archive className="h-4 w-4" />
-                Archived Patients
-              </Link>
-
-              {/* ADD PATIENT */}
-
-              <Link
-                href="/patients/add"
+                onClick={openAddPatientModal}
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-5 text-sm font-semibold text-white shadow-[0_2px_6px_rgba(30,79,216,0.22)] transition hover:bg-[#1741B8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4FD8] sm:w-auto"
               >
                 <Plus className="h-4 w-4" />
                 Add Patient
-              </Link>
+              </button>
             </div>
           </div>
 
-          {/* SEARCH AND FILTERS */}
-
-          <section
-            className="flex flex-col gap-4 rounded-xl border border-[#E3EBF5] bg-white p-4 shadow-sm sm:p-5"
-            role="search"
-            aria-label="Search and filter patients"
-          >
-            {/* SEARCH */}
-
-            <div className="relative">
-              <label htmlFor="patient-search" className="sr-only">
-                Search patients
-              </label>
-
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#4A607D]" />
-
-              <input
-                id="patient-search"
-                type="search"
-                autoComplete="off"
-                placeholder="Search by name, Student ID, program, year or section"
-                value={search}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                className="h-12 w-full rounded-lg border border-[#C5D5E8] bg-white pl-11 pr-4 text-sm text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC]"
-              />
-            </div>
-
-            {/* FILTER LABEL */}
-
-            <div className="flex items-center gap-2 text-xs font-bold tracking-[0.08em] text-[#4A607D]">
-              <SlidersHorizontal className="h-4 w-4" />
-              FILTERS
-            </div>
-
-            {/* FILTER CONTROLS */}
-
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
-              <div className="flex flex-col gap-2">
-                <label
-                  htmlFor="program-filter"
-                  className="text-[13px] font-semibold text-[#334155]"
-                >
-                  Program
-                </label>
-
-                <select
-                  id="program-filter"
-                  value={programFilter}
-                  onChange={(e) => {
-                    setProgramFilter(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC]"
-                >
-                  <option value="all">All programs</option>
-                  {programOptions.map((program) => (
-                    <option key={program} value={program}>
-                      {program}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label
-                  htmlFor="year-filter"
-                  className="text-[13px] font-semibold text-[#334155]"
-                >
-                  Year Level
-                </label>
-
-                <select
-                  id="year-filter"
-                  value={yearLevelFilter}
-                  onChange={(e) => {
-                    setYearLevelFilter(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC]"
-                >
-                  <option value="all">All year levels</option>
-                  {yearLevelOptions.map((yearLevel) => (
-                    <option key={yearLevel} value={yearLevel}>
-                      {yearLevel}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label
-                  htmlFor="gender-filter"
-                  className="text-[13px] font-semibold text-[#334155]"
-                >
-                  Gender
-                </label>
-
-                <select
-                  id="gender-filter"
-                  value={genderFilter}
-                  onChange={(e) => {
-                    setGenderFilter(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC]"
-                >
-                  <option value="all">All genders</option>
-                  {genderOptions.map((gender) => (
-                    <option key={gender} value={gender}>
-                      {gender}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </section>
-
           {/* ERROR */}
-
           {error && (
             <div
               role="alert"
@@ -711,11 +884,8 @@ export default function PatientsPage() {
           )}
 
           {/* PATIENT TABLE */}
-
           <section className="overflow-hidden rounded-xl border border-[#E3EBF5] bg-white shadow-sm">
-
             {/* TABLE HEADER */}
-
             <div className="flex flex-col gap-2 border-b border-[#EDF1F6] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-bold text-[#0F172A]">
@@ -732,57 +902,50 @@ export default function PatientsPage() {
                 </span>
               </div>
 
-              <p className="text-xs text-[#64748B]">
-                Patient records are displayed below.
-              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-xs text-[#64748B]">
+                  Patient records are displayed below.
+                </p>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearAllFilters}
+                    className="text-xs font-semibold text-[#1E4FD8] transition hover:text-[#1741B8] hover:underline"
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* MOBILE SCROLL HINT */}
-
             <div className="border-b border-[#EDF1F6] bg-[#FAFBFD] px-4 py-2 text-xs text-[#64748B] md:hidden">
               Swipe left or right to view more details.
             </div>
 
             {/* TABLE */}
-
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] border-collapse text-sm">
+              <table className="w-full min-w-[1000px] border-collapse text-sm">
                 <thead className="bg-[#F7F9FC]">
                   <tr className="text-left">
-                    <th className="whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-[0.06em] text-[#475569] sm:px-5">
+                    <th className="min-w-[130px] whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-[0.06em] text-[#475569] sm:px-5">
                       Patient ID
                     </th>
 
-                    <th className="whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">
-                      Full Name
-                    </th>
+                    {renderFilterHeader("fullName")}
+                    {renderFilterHeader("program")}
+                    {renderFilterHeader("grade")}
+                    {renderFilterHeader("section")}
+                    {renderFilterHeader("gender")}
 
-                    <th className="whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">
-                      Program
-                    </th>
-
-                    <th className="whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">
-                      Year Level
-                    </th>
-
-                    <th className="whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">
-                      Section
-                    </th>
-
-                    <th className="whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">
-                      Gender
-                    </th>
-
-                    <th className="whitespace-nowrap px-5 py-3 text-right text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">
+                    <th className="whitespace-nowrap px-5 py-3 text-right align-top text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">
                       Actions
                     </th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-[#EDF1F6]">
-
-                  {/* LOADING */}
-
                   {loading ? (
                     <tr>
                       <td
@@ -795,9 +958,6 @@ export default function PatientsPage() {
                         </div>
                       </td>
                     </tr>
-
-                  /* EMPTY */
-
                   ) : filteredPatients.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-6 py-14 text-center">
@@ -811,54 +971,52 @@ export default function PatientsPage() {
                           </p>
 
                           <p className="mt-1 text-sm text-[#64748B]">
-                            {search
-                              ? "Try a different search term or adjust your filters."
+                            {hasActiveFilters
+                              ? "Try changing or clearing your search filters."
                               : "Add a patient to begin building the clinic record."}
                           </p>
                         </div>
                       </td>
                     </tr>
-
-                  /* PATIENTS */
-
                   ) : (
                     paginatedPatients.map((patient) => (
                       <tr
                         key={patient.id}
-                        className="transition-colors hover:bg-[#F2F7FC]"
+                        onClick={() => {
+                          window.location.href = `/patients/${patient.id}`;
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            window.location.href = `/patients/${patient.id}`;
+                          }
+                        }}
+                        tabIndex={0}
+                        role="link"
+                        aria-label={`View ${getPatientName(patient)}'s record`}
+                        className="cursor-pointer transition-colors hover:bg-[#F2F7FC] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E4FD8]"
                       >
-                        {/* PATIENT ID */}
-
                         <td className="whitespace-nowrap px-4 py-3.5 sm:px-5">
                           <span className="inline-flex rounded-md bg-[#E8F0F9] px-2.5 py-1 text-xs font-bold text-[#0F2F8F]">
                             {patient.studentId}
                           </span>
                         </td>
 
-                        {/* FULL NAME */}
-
                         <td className="whitespace-nowrap px-4 py-3.5">
-                          <Link
-                            href={`/patients/${patient.id}`}
-                            className="group flex items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8]"
-                          >
+                          <div className="flex items-center gap-3">
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DCE8F5] text-xs font-extrabold text-[#0F2F8F]">
                               {getPatientInitials(patient)}
                             </span>
 
-                            <span className="font-bold text-[#0F2F8F] transition group-hover:text-[#1E4FD8]">
+                            <span className="font-bold text-[#0F2F8F]">
                               {getPatientName(patient)}
                             </span>
-                          </Link>
+                          </div>
                         </td>
-
-                        {/* PROGRAM */}
 
                         <td className="px-4 py-3.5 text-sm text-[#334155]">
                           {patient.program || "—"}
                         </td>
-
-                        {/* YEAR LEVEL */}
 
                         <td className="whitespace-nowrap px-4 py-3.5">
                           {patient.grade ? (
@@ -870,33 +1028,22 @@ export default function PatientsPage() {
                           )}
                         </td>
 
-                        {/* SECTION */}
-
                         <td className="whitespace-nowrap px-4 py-3.5 text-sm text-[#334155]">
                           {patient.section || "—"}
                         </td>
-
-                        {/* GENDER */}
 
                         <td className="whitespace-nowrap px-4 py-3.5 text-sm text-[#334155]">
                           {patient.sex || "—"}
                         </td>
 
-                        {/* ACTIONS */}
-
                         <td className="whitespace-nowrap px-5 py-3 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            <Link
-                              href={`/patients/${patient.id}`}
-                              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E8F0F9] px-3.5 text-xs font-bold text-[#1E4FD8] transition hover:bg-[#DCE9FA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4FD8]"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              View
-                            </Link>
-
                             <button
                               type="button"
-                              onClick={() => handleArchive(patient)}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void handleArchive(patient);
+                              }}
                               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E8C4C0] bg-[#FDF3F2] px-3.5 text-xs font-bold text-[#9F2A1F] transition hover:bg-[#FCE7E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B42318]"
                             >
                               <Archive className="h-3.5 w-3.5" />
@@ -912,12 +1059,8 @@ export default function PatientsPage() {
             </div>
 
             {/* TABLE FOOTER */}
-
             {!loading && filteredPatients.length > 0 && (
               <div className="flex flex-col gap-4 border-t border-[#EDF1F6] bg-[#FAFBFD] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-
-                {/* SHOWING */}
-
                 <p className="text-sm text-[#475569]">
                   Showing{" "}
                   <span className="font-semibold text-[#0F172A]">
@@ -933,8 +1076,6 @@ export default function PatientsPage() {
                   </span>
                   {" patients"}
                 </p>
-
-                {/* PAGINATION */}
 
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between gap-2 sm:justify-end">
@@ -974,8 +1115,81 @@ export default function PatientsPage() {
             )}
           </section>
 
-          {/* IMPORT MASTER LIST MODAL */}
+          {/* FILTER POPUP */}
+          {openFilter &&
+            filterPosition &&
+            typeof document !== "undefined" &&
+            createPortal(
+              <div
+                ref={filterPopupRef}
+                className="fixed z-[100] w-[240px] rounded-lg border border-[#E3EBF5] bg-white p-4 shadow-xl"
+                style={{
+                  top: filterPosition.top,
+                  left: filterPosition.left,
+                }}
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-sm font-bold text-[#0F2F8F]">
+                    Filter by {FILTER_LABELS[openFilter]}
+                  </p>
 
+                  <button
+                    type="button"
+                    onClick={closeFilterPopup}
+                    aria-label="Close filter"
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <label
+                  htmlFor="column-filter-input"
+                  className="mb-1.5 block text-xs font-medium text-[#475569]"
+                >
+                  {FILTER_LABELS[openFilter]}
+                </label>
+
+                <input
+                  ref={filterInputRef}
+                  id="column-filter-input"
+                  type="text"
+                  autoComplete="off"
+                  placeholder={`Enter ${FILTER_LABELS[
+                    openFilter
+                  ].toLowerCase()}...`}
+                  value={columnFilters[openFilter]}
+                  onChange={(event) =>
+                    handleColumnFilterChange(openFilter, event.target.value)
+                  }
+                  className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#334155] outline-none transition placeholder:text-[#94A3B8] focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                />
+
+                <div className="mt-3 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleColumnFilterChange(openFilter, "");
+                      closeFilterPopup();
+                    }}
+                    className="text-xs font-semibold text-[#64748B] transition hover:text-[#1E4FD8]"
+                  >
+                    Clear
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={closeFilterPopup}
+                    className="rounded-md bg-[#1E4FD8] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#1741B8]"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>,
+              document.body
+            )}
+
+          {/* IMPORT MASTER LIST MODAL */}
           {isImportOpen && (
             <div
               className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/50 p-4 backdrop-blur-[2px]"
@@ -991,8 +1205,6 @@ export default function PatientsPage() {
                 aria-labelledby="import-modal-title"
                 className="w-full max-w-lg rounded-xl border border-[#E3EBF5] bg-white p-5 shadow-2xl sm:p-6"
               >
-                {/* MODAL HEADER */}
-
                 <div className="mb-5 flex items-center justify-between">
                   <div>
                     <h2
@@ -1017,13 +1229,9 @@ export default function PatientsPage() {
                   </button>
                 </div>
 
-                {/* MODAL DESCRIPTION */}
-
                 <p className="mb-4 text-sm leading-relaxed text-[#475569]">
                   Select an Excel file (.xlsx) containing your student records.
                 </p>
-
-                {/* FILE INPUT */}
 
                 <input
                   type="file"
@@ -1045,8 +1253,6 @@ export default function PatientsPage() {
                   </p>
                 )}
 
-                {/* IMPORT ERROR */}
-
                 {importError && (
                   <div
                     role="alert"
@@ -1056,8 +1262,6 @@ export default function PatientsPage() {
                   </div>
                 )}
 
-                {/* IMPORT PREVIEW SUMMARY */}
-
                 {importPreview.length > 0 && (
                   <div className="mt-4 rounded-lg border border-[#B9E4D9] bg-[#E4F5F1] p-3">
                     <p className="text-sm font-semibold text-[#0B4F4A]">
@@ -1065,12 +1269,11 @@ export default function PatientsPage() {
                     </p>
 
                     <p className="mt-1 text-sm text-[#27665E]">
-                      {importPreview.length} active student records found in the worksheet.
+                      {importPreview.length} active student records found in
+                      the worksheet.
                     </p>
                   </div>
                 )}
-
-                {/* MODAL ACTIONS */}
 
                 <div className="mt-6 flex flex-col-reverse justify-end gap-2 sm:flex-row">
                   <button
@@ -1091,6 +1294,325 @@ export default function PatientsPage() {
                     Preview Import
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* ADD PATIENT MODAL */}
+          {isAddPatientOpen && (
+            <div
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0F172A]/50 p-4 backdrop-blur-[2px]"
+              onClick={(event) => {
+                if (event.target === event.currentTarget) {
+                  closeAddPatientModal();
+                }
+              }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="add-patient-modal-title"
+                className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-xl border border-[#E3EBF5] bg-white shadow-2xl"
+              >
+                {/* MODAL HEADER */}
+                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#EDF1F6] bg-white px-5 py-4 sm:px-7">
+                  <div>
+                    <h2
+                      id="add-patient-modal-title"
+                      className="text-lg font-bold text-[#0F2F8F]"
+                    >
+                      Add Patient
+                    </h2>
+
+                    <p className="mt-1 text-sm text-[#64748B]">
+                      Create a new school clinic patient record.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={closeAddPatientModal}
+                    disabled={isSavingPatient}
+                    aria-label="Close Add Patient modal"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#0F172A] disabled:opacity-50"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* FORM */}
+                <form
+                  onSubmit={handleAddPatientSubmit}
+                  className="p-5 sm:p-7"
+                >
+                  {/* STUDENT INFORMATION */}
+                  <div className="mb-8">
+                    <h3 className="mb-5 text-base font-semibold text-[#0F2F8F]">
+                      Student Information
+                    </h3>
+
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="add-patient-studentId"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Student ID <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          id="add-patient-studentId"
+                          type="text"
+                          name="studentId"
+                          value={patientForm.studentId}
+                          onChange={handlePatientFormChange}
+                          required
+                          placeholder="e.g. 2026-001"
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-firstName"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          First Name <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          id="add-patient-firstName"
+                          type="text"
+                          name="firstName"
+                          value={patientForm.firstName}
+                          onChange={handlePatientFormChange}
+                          required
+                          placeholder="Enter first name"
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-middleName"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Middle Name
+                        </label>
+                        <input
+                          id="add-patient-middleName"
+                          type="text"
+                          name="middleName"
+                          value={patientForm.middleName}
+                          onChange={handlePatientFormChange}
+                          placeholder="Enter middle name"
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-lastName"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Last Name <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          id="add-patient-lastName"
+                          type="text"
+                          name="lastName"
+                          value={patientForm.lastName}
+                          onChange={handlePatientFormChange}
+                          required
+                          placeholder="Enter last name"
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-dateOfBirth"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Date of Birth
+                        </label>
+                        <input
+                          id="add-patient-dateOfBirth"
+                          type="date"
+                          name="dateOfBirth"
+                          value={patientForm.dateOfBirth}
+                          onChange={handlePatientFormChange}
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-age"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Age
+                        </label>
+                        <input
+                          id="add-patient-age"
+                          type="number"
+                          name="age"
+                          value={patientForm.age}
+                          onChange={handlePatientFormChange}
+                          min="1"
+                          max="100"
+                          placeholder="Enter age"
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-sex"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Sex
+                        </label>
+                        <select
+                          id="add-patient-sex"
+                          name="sex"
+                          value={patientForm.sex}
+                          onChange={handlePatientFormChange}
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        >
+                          <option value="">Select sex</option>
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-grade"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Grade / Year
+                        </label>
+                        <input
+                          id="add-patient-grade"
+                          type="text"
+                          name="grade"
+                          value={patientForm.grade}
+                          onChange={handlePatientFormChange}
+                          placeholder="e.g. First Year"
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-program"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Program
+                        </label>
+                        <input
+                          id="add-patient-program"
+                          type="text"
+                          name="program"
+                          value={patientForm.program}
+                          onChange={handlePatientFormChange}
+                          placeholder="e.g. BS Nursing"
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-section"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Section
+                        </label>
+                        <input
+                          id="add-patient-section"
+                          type="text"
+                          name="section"
+                          value={patientForm.section}
+                          onChange={handlePatientFormChange}
+                          placeholder="e.g. Block 1"
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="add-patient-contactNumber"
+                          className="mb-2 block text-sm font-medium text-[#334155]"
+                        >
+                          Contact Number
+                        </label>
+                        <input
+                          id="add-patient-contactNumber"
+                          type="text"
+                          name="contactNumber"
+                          value={patientForm.contactNumber}
+                          onChange={handlePatientFormChange}
+                          placeholder="09XXXXXXXXX"
+                          className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* CONTACT INFORMATION */}
+                  <div className="mb-6">
+                    <h3 className="mb-5 text-base font-semibold text-[#0F2F8F]">
+                      Contact Information
+                    </h3>
+
+                    <label
+                      htmlFor="add-patient-address"
+                      className="mb-2 block text-sm font-medium text-[#334155]"
+                    >
+                      Address
+                    </label>
+
+                    <textarea
+                      id="add-patient-address"
+                      name="address"
+                      value={patientForm.address}
+                      onChange={handlePatientFormChange}
+                      rows={3}
+                      placeholder="Enter student's address"
+                      className="w-full resize-y rounded-lg border border-[#CBD5E1] bg-white px-4 py-3 text-sm leading-6 text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
+                    />
+                  </div>
+
+                  {/* SUCCESS */}
+                  {addPatientMessage && (
+                    <div
+                      role="status"
+                      className="mb-5 rounded-lg border border-[#B9E4D9] bg-[#E4F5F1] px-4 py-3 text-sm text-[#0B4F4A]"
+                    >
+                      {addPatientMessage}
+                    </div>
+                  )}
+
+                  {/* ERROR */}
+                  {addPatientError && (
+                    <div
+                      role="alert"
+                      className="mb-5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B42318]"
+                    >
+                      {addPatientError}
+                    </div>
+                  )}
+
+                  {/* BUTTONS */}
+                  <div className="flex flex-col-reverse gap-2 border-t border-[#EDF1F6] pt-5 sm:flex-row sm:justify-end">
+                    <button
+                      type="submit"
+                      disabled={isSavingPatient}
+                      className="h-11 rounded-lg bg-[#1E4FD8] px-5 text-sm font-semibold text-white transition hover:bg-[#1741B8] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isSavingPatient ? "Saving..." : "Save Patient"}
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           )}

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -5,6 +6,7 @@ import {
   UserRound,
   Moon,
   History,
+  Archive,
   Loader2,
   AlertCircle,
   CheckCircle2,
@@ -18,7 +20,7 @@ import AppLayout from "@/components/AppLayout";
 
 type ActivityType = "OCR" | "STOCK" | "ARCHIVE" | "EXPORT";
 
-type ActivityFilter = "ALL" | ActivityType;
+type ActivityFilter = "ALL" | "OCR" | "STOCK" | "EXPORT";
 
 type ActivityItem = {
   id: number;
@@ -42,6 +44,7 @@ export default function SettingsPage() {
   const user = session?.user;
 
   const [profileOpen, setProfileOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
 
   // Profile
@@ -70,6 +73,13 @@ export default function SettingsPage() {
     useState<ActivityFilter>("ALL");
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState("");
+
+  // Archive
+  const [archivedActivities, setArchivedActivities] = useState<
+    ActivityItem[]
+  >([]);
+  const [loadingArchive, setLoadingArchive] = useState(false);
+  const [archiveError, setArchiveError] = useState("");
 
   // Restore
   const [restoringActivityId, setRestoringActivityId] =
@@ -172,7 +182,12 @@ export default function SettingsPage() {
 
       const result = await response.json();
 
-      setActivities(result.activities || []);
+      // Archive records are displayed in the separate Archive section.
+      setActivities(
+        (result.activities || []).filter(
+          (activity: ActivityItem) => activity.type !== "ARCHIVE"
+        )
+      );
     } catch (err) {
       setHistoryError(
         err instanceof Error
@@ -189,6 +204,38 @@ export default function SettingsPage() {
       void loadHistory();
     }
   }, [historyOpen, loadHistory]);
+
+  // Load archived items separately from activity history.
+  const loadArchive = useCallback(async () => {
+    setLoadingArchive(true);
+    setArchiveError("");
+
+    try {
+      const response = await fetch("/api/activity?type=ARCHIVE");
+
+      if (!response.ok) {
+        throw new Error("Unable to load archived items.");
+      }
+
+      const result = await response.json();
+
+      setArchivedActivities(result.activities || []);
+    } catch (err) {
+      setArchiveError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load archived items."
+      );
+    } finally {
+      setLoadingArchive(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (archiveOpen) {
+      void loadArchive();
+    }
+  }, [archiveOpen, loadArchive]);
 
   // Restore an archived patient, clinic folder, or document.
   async function restoreActivity(activity: ActivityItem) {
@@ -253,7 +300,7 @@ export default function SettingsPage() {
 
       setRestoreMessage("Item restored successfully.");
 
-      await loadHistory();
+      await loadArchive();
     } catch (err) {
       setRestoreError(
         err instanceof Error
@@ -707,6 +754,192 @@ export default function SettingsPage() {
 
             <div className="border-t border-gray-200 dark:border-gray-800" />
 
+            {/* ARCHIVE DROPDOWN */}
+            <section>
+              <button
+                type="button"
+                onClick={() => {
+                  setArchiveOpen((previous) => !previous);
+                  setArchiveError("");
+                  setRestoreMessage("");
+                  setRestoreError("");
+                }}
+                aria-expanded={archiveOpen}
+                className="flex w-full items-center justify-between gap-4 p-6 text-left transition-colors hover:bg-gray-50 sm:p-8 dark:hover:bg-gray-800/50"
+              >
+                <div className="flex min-w-0 items-center gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                    <Archive size={21} />
+                  </div>
+
+                  <div>
+                    <h2 className="font-semibold text-gray-900 dark:text-white">
+                      Archive
+                    </h2>
+                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                      View and restore archived patients, folders, and documents.
+                    </p>
+                  </div>
+                </div>
+
+                <ChevronDown
+                  size={20}
+                  className={`shrink-0 text-gray-400 transition-transform duration-200 ${
+                    archiveOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {archiveOpen && (
+                <div className="border-t border-gray-200 bg-gray-50/70 p-6 sm:p-8 dark:border-gray-800 dark:bg-gray-950/40">
+                  {/* REFRESH */}
+                  <div className="mb-6 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => void loadArchive()}
+                      disabled={loadingArchive}
+                      className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-white disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+
+                  {/* ARCHIVE ERROR */}
+                  {archiveError && (
+                    <div className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-400">
+                      <AlertCircle size={18} />
+                      {archiveError}
+                    </div>
+                  )}
+
+                  {/* RESTORE FEEDBACK */}
+                  {restoreMessage && (
+                    <div className="mb-4 flex items-center gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700 dark:bg-green-950/30 dark:text-green-400">
+                      <CheckCircle2 size={18} />
+                      {restoreMessage}
+                    </div>
+                  )}
+
+                  {restoreError && (
+                    <div className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-400">
+                      <AlertCircle size={18} />
+                      {restoreError}
+                    </div>
+                  )}
+
+                  {/* ARCHIVED ITEMS TABLE */}
+                  <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+                    {loadingArchive ? (
+                      <div className="flex items-center justify-center gap-2 py-12 text-sm text-gray-500">
+                        <Loader2 size={20} className="animate-spin" />
+                        Loading archived items...
+                      </div>
+                    ) : archivedActivities.length === 0 ? (
+                      <div className="py-12 text-center">
+                        <Archive
+                          size={30}
+                          className="mx-auto mb-3 text-gray-400"
+                        />
+                        <p className="font-medium text-gray-700 dark:text-gray-200">
+                          No archived items
+                        </p>
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                          Archived patients, folders, and documents will appear here.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                          <thead className="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                            <tr>
+                              <th className="px-5 py-4 font-semibold">
+                                When
+                              </th>
+                              <th className="px-5 py-4 font-semibold">
+                                Action
+                              </th>
+                              <th className="px-5 py-4 font-semibold">
+                                Details
+                              </th>
+                            </tr>
+                          </thead>
+
+                          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                            {archivedActivities.map((activity) => (
+                              <tr
+                                key={activity.id}
+                                className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/40"
+                              >
+                                <td className="whitespace-nowrap px-5 py-4 text-gray-500 dark:text-gray-400">
+                                  {new Date(
+                                    activity.createdAt
+                                  ).toLocaleString(undefined, {
+                                    dateStyle: "medium",
+                                    timeStyle: "short",
+                                  })}
+                                </td>
+
+                                <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-900 dark:text-white">
+                                  {activity.action}
+                                </td>
+
+                                <td className="min-w-[250px] px-5 py-4 text-gray-600 dark:text-gray-300">
+                                  <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <span>{activity.details}</span>
+
+                                    {activity.entityType &&
+                                      activity.entityId &&
+                                      (restoredActivityIds.includes(
+                                        activity.id
+                                      ) ? (
+                                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-green-50 px-4 py-2 text-xs font-medium text-green-700 dark:bg-green-950/30 dark:text-green-400">
+                                          <CheckCircle2 size={14} />
+                                          Restored
+                                        </span>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            void restoreActivity(activity)
+                                          }
+                                          disabled={
+                                            restoringActivityId !== null
+                                          }
+                                          className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                          {restoringActivityId ===
+                                          activity.id ? (
+                                            <span className="flex items-center gap-2">
+                                              <Loader2
+                                                size={14}
+                                                className="animate-spin"
+                                              />
+                                              Restoring...
+                                            </span>
+                                          ) : (
+                                            "Restore"
+                                          )}
+                                        </button>
+                                      ))}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  <p className="mt-3 text-xs text-gray-400">
+                    Archived items are listed here until they are restored.
+                  </p>
+                </div>
+              )}
+            </section>
+
+            <div className="border-t border-gray-200 dark:border-gray-800" />
+
             {/* HISTORY DROPDOWN */}
             <section>
               <button
@@ -714,8 +947,6 @@ export default function SettingsPage() {
                 onClick={() => {
                   setHistoryOpen((previous) => !previous);
                   setHistoryError("");
-                  setRestoreMessage("");
-                  setRestoreError("");
                 }}
                 aria-expanded={historyOpen}
                 className="flex w-full items-center justify-between gap-4 p-6 text-left transition-colors hover:bg-gray-50 sm:p-8 dark:hover:bg-gray-800/50"
@@ -753,7 +984,6 @@ export default function SettingsPage() {
                           "ALL",
                           "OCR",
                           "STOCK",
-                          "ARCHIVE",
                           "EXPORT",
                         ] as ActivityFilter[]
                       ).map((filter) => (
@@ -762,8 +992,6 @@ export default function SettingsPage() {
                           type="button"
                           onClick={() => {
                             setActivityFilter(filter);
-                            setRestoreMessage("");
-                            setRestoreError("");
                           }}
                           className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
                             activityFilter === filter
@@ -789,26 +1017,11 @@ export default function SettingsPage() {
                     </button>
                   </div>
 
-                  {/* ERROR */}
+                  {/* HISTORY ERROR */}
                   {historyError && (
                     <div className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-400">
                       <AlertCircle size={18} />
                       {historyError}
-                    </div>
-                  )}
-
-                  {/* RESTORE FEEDBACK */}
-                  {restoreMessage && (
-                    <div className="mb-4 flex items-center gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700 dark:bg-green-950/30 dark:text-green-400">
-                      <CheckCircle2 size={18} />
-                      {restoreMessage}
-                    </div>
-                  )}
-
-                  {restoreError && (
-                    <div className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-400">
-                      <AlertCircle size={18} />
-                      {restoreError}
                     </div>
                   )}
 
@@ -869,45 +1082,7 @@ export default function SettingsPage() {
                                 </td>
 
                                 <td className="min-w-[250px] px-5 py-4 text-gray-600 dark:text-gray-300">
-                                  <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <span>{activity.details}</span>
-
-                                    {activity.type === "ARCHIVE" &&
-                                      activity.entityType &&
-                                      activity.entityId &&
-                                      (restoredActivityIds.includes(
-                                        activity.id
-                                      ) ? (
-                                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-green-50 px-4 py-2 text-xs font-medium text-green-700 dark:bg-green-950/30 dark:text-green-400">
-                                          <CheckCircle2 size={14} />
-                                          Restored
-                                        </span>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            void restoreActivity(activity)
-                                          }
-                                          disabled={
-                                            restoringActivityId !== null
-                                          }
-                                          className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                        >
-                                          {restoringActivityId ===
-                                          activity.id ? (
-                                            <span className="flex items-center gap-2">
-                                              <Loader2
-                                                size={14}
-                                                className="animate-spin"
-                                              />
-                                              Restoring...
-                                            </span>
-                                          ) : (
-                                            "Restore"
-                                          )}
-                                        </button>
-                                      ))}
-                                  </div>
+                                  {activity.details}
                                 </td>
                               </tr>
                             ))}

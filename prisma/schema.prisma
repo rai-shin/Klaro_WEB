@@ -43,7 +43,7 @@ model User {
 
   // Klaro account management
   role     UserRole @default(USER)
-  isActive Boolean  @default(false)
+  isActive Boolean  @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -197,6 +197,7 @@ model VisitationLog {
   medicineGiven    String?
   quantity         String?
   adviserInformed  String   @default("No")
+  adviserName      String?
   guardianInformed String   @default("No")
   finalEvaluation  String?
   timeOut          String?

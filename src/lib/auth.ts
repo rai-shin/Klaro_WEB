@@ -14,6 +14,15 @@ export const auth = betterAuth({
     provider: "postgresql",
   }),
 
+  // Allow verified Google accounts to link with existing Klaro accounts.
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["google"],
+      requireLocalEmailVerified: false,
+    },
+  },
+
   emailAndPassword: {
     enabled: true,
 
@@ -23,7 +32,7 @@ export const auth = betterAuth({
     // Password reset email delivery.
     sendResetPassword: async ({ user, url }) => {
       const { error } = await resend.emails.send({
-        from: "Klaro <onboarding@resend.dev>",
+        from: "Clinova <no-reply@clinova.website>",
         to: user.email,
         subject: "Reset Your Klaro Password",
         html: `
@@ -84,7 +93,7 @@ export const auth = betterAuth({
       isActive: {
         type: "boolean",
         required: false,
-        defaultValue: false,
+        defaultValue: true,
         input: false,
       },
     },

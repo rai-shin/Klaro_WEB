@@ -16,8 +16,7 @@ export default function AuthCallbackPage() {
 
     async function verifyAccount() {
       try {
-        const { data, error } =
-          await authClient.getSession();
+        const { data, error } = await authClient.getSession();
 
         if (cancelled) return;
 
@@ -28,23 +27,6 @@ export default function AuthCallbackPage() {
 
         const user = data.user;
 
-        // New Google accounts must be activated
-        // by an administrator before accessing Klaro.
-        if (!user.isActive) {
-          setMessage(
-            "Your account is pending administrator activation."
-          );
-
-          await authClient.signOut();
-
-          if (!cancelled) {
-            router.replace("/auth?error=account_inactive");
-          }
-
-          return;
-        }
-
-        // Redirect according to the database role.
         const destination =
           user.role === "ADMIN"
             ? "/admin/users"
@@ -59,6 +41,7 @@ export default function AuthCallbackPage() {
         );
 
         if (!cancelled) {
+          setMessage("Unable to verify your account. Redirecting...");
           router.replace("/auth");
         }
       }

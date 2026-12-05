@@ -88,6 +88,32 @@ export async function POST(request: Request) {
     const medicineGiven = String(body.medicineGiven ?? "").trim();
     const quantityInput = String(body.quantity ?? "").trim();
 
+    // Adviser information
+    const adviserInformed = String(
+      body.adviserInformed ?? "No"
+    ).trim();
+
+    const adviserName =
+      adviserInformed === "Yes"
+        ? String(body.adviserName ?? "").trim()
+        : "";
+
+    if (
+      !["Yes", "No", "N/A"].includes(adviserInformed)
+    ) {
+      return NextResponse.json(
+        { message: "Invalid adviser informed selection." },
+        { status: 400 }
+      );
+    }
+
+    if (adviserInformed === "Yes" && !adviserName) {
+      return NextResponse.json(
+        { message: "Please enter the adviser's name." },
+        { status: 400 }
+      );
+    }
+
     // A visitation must belong to either a registered patient
     // or an unregistered visitor, but not both.
     if (
@@ -196,7 +222,8 @@ export async function POST(request: Request) {
             signature: body.signature || null,
             medicineGiven: medicineGiven || null,
             quantity: quantityInput || null,
-            adviserInformed: body.adviserInformed || "No",
+            adviserInformed,
+            adviserName: adviserName || null,
             guardianInformed: body.guardianInformed || "No",
             finalEvaluation: body.finalEvaluation || null,
             timeOut: body.timeOut || null,

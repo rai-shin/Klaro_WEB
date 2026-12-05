@@ -26,12 +26,23 @@ function parseDate(value: unknown): Date | null {
 }
 
 // GET: Fetch all medicine inventory records.
-export async function GET() {
+export async function GET(request: Request) {
   const authError = await requireApiSession();
   if (authError) return authError;
 
+  const { searchParams } = new URL(request.url);
+  const search = searchParams.get("search")?.trim() ?? "";
+
   try {
     const medicines = await prisma.medicine.findMany({
+      where: search
+        ? {
+            name: {
+              contains: search,
+              mode: "insensitive",
+            },
+          }
+        : undefined,
       include: {
         batches: {
           include: {

@@ -52,6 +52,7 @@ export async function GET(request: Request) {
     const parentFolderValue = searchParams.get("parentFolderId");
     const includeArchived =
       searchParams.get("includeArchived") === "true";
+    const search = searchParams.get("search")?.trim() ?? "";
 
     let parentFolderId: number | null = null;
 
@@ -99,37 +100,60 @@ export async function GET(request: Request) {
       }
     }
 
-    const [folders, documents] = await Promise.all([
-        prisma.clinicFolder.findMany({
-            where: {
+    const [folderResults, documents] = await Promise.all([
+    prisma.clinicFolder.findMany({
+      where: search
+        ? {
+            isArchived: false,
+            name: {
+              contains: search,
+              mode: "insensitive",
+            },
+          }
+        : {
             parentFolderId,
             isArchived: includeArchived,
-            },
-            include: {
-            _count: {
-                select: {
-                documents: true,
-                },
-            },
-            },
-            orderBy: {
-            name: "asc",
-            },
-        }),
+          },
+      include: {
+        _count: {
+          select: {
+            documents: true,
+          },
+        },
+      },
+      orderBy: {
+        name: "asc",
+      },
+    }),
 
-      prisma.document.findMany({
-        where: {
-          folderId: parentFolderId,
-          isArchived: includeArchived,
-        },
-        include: {
-          ocrResult: true,
-        },
-        orderBy: {
-          createdAt: "desc",
-        },
-      }),
-    ]);
+    search
+      ? Promise.resolve([])
+      : prisma.document.findMany({
+          where: {
+            folderId: parentFolderId,
+            isArchived: includeArchived,
+          },
+          include: {
+            ocrResult: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+        }),
+  ]);
+
+  const folders = search
+    ? (
+        await Promise.all(
+          folderResults.map(async (folder) => ({
+            folder,
+            hasArchivedParent: await hasArchivedAncestor(folder.id),
+          }))
+        )
+      )
+        .filter((item) => !item.hasArchivedParent)
+        .map((item) => item.folder)
+    : folderResults;
 
     return NextResponse.json(
       {

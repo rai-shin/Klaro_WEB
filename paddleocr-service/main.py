@@ -9,6 +9,26 @@ os.environ["MKL_NUM_THREADS"] = "2"
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from paddleocr import PaddleOCR
 import paddle
+
+import paddlex.inference.models as paddlex_models
+
+original_create_predictor = paddlex_models.create_predictor
+
+def traced_create_predictor(*args, **kwargs):
+    model_name = kwargs.get("model_name", "")
+
+    if "rec" in model_name.lower():
+        print("\n========== RECOGNITION PREDICTOR CREATION ==========")
+        print("Model:", model_name)
+        print("Passed batch_size:", kwargs.get("batch_size", "NOT PROVIDED"))
+        print("Other kwargs:", list(kwargs.keys()))
+        print("====================================================\n")
+
+    return original_create_predictor(*args, **kwargs)
+
+paddlex_models.create_predictor = traced_create_predictor
+
+
 from pathlib import Path
 import tempfile
 import shutil
@@ -17,9 +37,8 @@ import time
 import math
 import statistics
 import traceback
+import psutil
 from importlib.metadata import version
-
-
 
 from structured_record import (
     build_structured_record,
@@ -44,7 +63,7 @@ app = FastAPI(title="Klaro PaddleOCR API")
 # ==========================================
 
 # False = Use original uploaded image.
-# True  = Apply all six preprocessing techniques.
+# True  = Apply preprocessing techniques.
 USE_PREPROCESSING = True
 
 MAX_IMAGE_SIDE = 2400
@@ -60,17 +79,72 @@ ADAPTIVE_BLOCK_SIZE = 11
 ADAPTIVE_C = 2
 
 
+# ==========================================
+# MEMORY MONITORING
+# ==========================================
+
+def log_memory(label: str):
+    """
+    Log the current resident memory usage (RSS)
+    of this Python process.
+
+    RSS includes memory currently resident in RAM.
+    These measurements are snapshots, not peak-memory measurements.
+    """
+
+    try:
+        process = psutil.Process(os.getpid())
+
+        memory_mb = (
+            process.memory_info().rss / (1024 ** 2)
+        )
+
+        print(
+            f"[MEMORY] {label:<35}: "
+            f"{memory_mb:.2f} MB RSS"
+        )
+
+    except Exception as error:
+        print(
+            f"[MEMORY] Unable to measure memory "
+            f"at '{label}': {error}"
+        )
+
+
+# ==========================================
+# RUNTIME DIAGNOSTICS
+# ==========================================
 
 print("\n========== KLARO RUNTIME VERSIONS ==========")
 print("Python:", os.sys.version)
 print("PaddlePaddle:", version("paddlepaddle"))
 print("PaddleOCR:", version("paddleocr"))
 print("NumPy:", version("numpy"))
+print("psutil:", version("psutil"))
 print("Paddle device:", paddle.device.get_device())
 print("CUDA compiled:", paddle.is_compiled_with_cuda())
 print("Paddle version:", paddle.__version__)
 print("============================================\n")
 
+log_memory("Before PaddleOCR initialization")
+
+
+
+from paddlex.inference.pipelines.base import BasePipeline
+
+original_create_model = BasePipeline.create_model
+
+def traced_create_model(self, config, **kwargs):
+    if "rec" in config.get("model_name", "").lower():
+        print("\n========== RECOGNITION MODEL CONFIG AT CREATION ==========")
+        print("Model:", config.get("model_name"))
+        print("Config batch_size:", config.get("batch_size", "NOT SET"))
+        print("Full config:", config)
+        print("==========================================================\n")
+
+    return original_create_model(self, config, **kwargs)
+
+BasePipeline.create_model = traced_create_model
 # ==========================================
 # PADDLEOCR INITIALIZATION
 # ==========================================
@@ -82,11 +156,141 @@ ocr = PaddleOCR(
     use_doc_unwarping=False,
     use_textline_orientation=False,
     engine="paddle",
-    enable_mkldnn=False,
+    enable_mkldnn=True,
     cpu_threads=2
 )
 
+pipeline = ocr.paddlex_pipeline
+
+print("\n========== TEXT RECOGNITION MODEL CONFIG ==========")
+print(
+    "Configured batch_size:",
+    pipeline._pipeline.text_rec_model._model_config.get("batch_size", "NOT SET")
+)
+print("===================================================\n")
+
+print("\n========== RECOGNITION PREDICTOR CONFIG ==========")
+
+print("Model name:", pipeline.text_rec_model.model_name)
+print("Model directory:", pipeline.text_rec_model._model_dir)
+print("Predictor batch size:", pipeline.text_rec_model.batch_sampler.batch_size)
+
+print("\nPredictor initialization config:")
+print(pipeline.text_rec_model._init_kwargs if hasattr(
+    pipeline.text_rec_model, "_init_kwargs"
+) else "No _init_kwargs attribute")
+
+print("==================================================\n")
+
+# ==========================================
+# INNER PIPELINE DIAGNOSTICS
+# ==========================================
+
+print("\n========== INNER PIPELINE DIAGNOSTICS ==========")
+
+inner = pipeline._pipeline
+
+print("Inner pipeline type:", type(inner))
+print("Inner pipeline attributes:", list(vars(inner).keys()))
+
+print(
+    "Recognition batch size:",
+    pipeline.text_rec_model.batch_sampler.batch_size
+)
+
+print(
+    "Pipeline batch size:",
+    pipeline.batch_sampler.batch_size
+)
+
+print("================================================\n")
+
+
+# ==========================================
+# OCR MODEL DIAGNOSTICS
+# ==========================================
+
+print("\n========== OCR MODEL DIAGNOSTICS ==========")
+
+print("Pipeline type:", type(pipeline))
+print("Detection model type:", type(pipeline.text_det_model))
+print("Detection callable:", callable(pipeline.text_det_model))
+print("Recognition model type:", type(pipeline.text_rec_model))
+print("Recognition callable:", callable(pipeline.text_rec_model))
+
+print("===========================================\n")
+
+
+# ==========================================
+# PADDLEOCR INFERENCE TIMING
+# ==========================================
+
+ocr_stage_timings = {
+    "detection": [],
+    "recognition": []
+}
+
+
+def timed_process(model, stage_name):
+    original_process = model.process
+
+    def wrapped_process(*args, **kwargs):
+        stage_start = time.perf_counter()
+
+        try:
+            return original_process(*args, **kwargs)
+
+        finally:
+            elapsed = time.perf_counter() - stage_start
+            ocr_stage_timings[stage_name].append(elapsed)
+
+            print(
+                f"[OCR TIMING] {stage_name}: "
+                f"{elapsed:.3f} seconds"
+            )
+
+    return wrapped_process
+
+
+pipeline.text_det_model.process = timed_process(
+    pipeline.text_det_model,
+    "detection"
+)
+
+pipeline.text_rec_model.process = timed_process(
+    pipeline.text_rec_model,
+    "recognition"
+)
+
 print("PaddleOCR model loaded successfully.")
+
+print("\n========== MODEL SETTINGS DIAGNOSTIC ==========")
+
+inner_pipeline = pipeline._pipeline
+
+try:
+    settings = inner_pipeline.get_model_settings(
+        use_doc_orientation_classify=False,
+        use_doc_unwarping=False,
+        use_textline_orientation=False,
+    )
+    print("Model settings:", settings)
+except Exception as e:
+    print("Could not retrieve model settings:", repr(e))
+
+print("================================================\n")
+
+print("\n========== TIMING WRAPPER CHECK ==========")
+print("Detection process:", pipeline.text_det_model.process)
+print("Recognition process:", pipeline.text_rec_model.process)
+print("==========================================\n")
+
+print("Detection batch size:", pipeline.text_det_model.batch_sampler.batch_size)
+print("Recognition batch size:", pipeline.text_rec_model.batch_sampler.batch_size)
+
+print("PaddleOCR model loaded successfully.")
+
+log_memory("After PaddleOCR initialization")
 
 
 # ==========================================
@@ -123,7 +327,11 @@ def log_time(label: str, elapsed: float):
 
 
 def get_image_dimensions(image_path: str):
-    image = cv2.imread(image_path, cv2.IMREAD_UNCHANGED)
+
+    image = cv2.imread(
+        image_path,
+        cv2.IMREAD_UNCHANGED
+    )
 
     if image is None:
         raise ValueError("Unable to read the uploaded image.")
@@ -167,7 +375,7 @@ def preprocess_image(input_path: str, output_path: str):
     3. Denoising
     4. Deskewing
     5. Contrast enhancement using CLAHE
-    6. Adaptive thresholding
+    6. Adaptive thresholding (temporarily skipped)
     """
 
     timings = {}
@@ -177,14 +385,19 @@ def preprocess_image(input_path: str, output_path: str):
     # IMAGE LOADING
     stage_start = time.perf_counter()
 
-    image = cv2.imread(input_path, cv2.IMREAD_COLOR)
+    image = cv2.imread(
+        input_path,
+        cv2.IMREAD_COLOR
+    )
 
     if image is None:
         raise ValueError("Unable to read the uploaded image.")
 
     original_height, original_width = image.shape[:2]
 
-    timings["image_loading"] = time.perf_counter() - stage_start
+    timings["image_loading"] = (
+        time.perf_counter() - stage_start
+    )
 
     print(
         f"Original image dimensions: "
@@ -192,6 +405,7 @@ def preprocess_image(input_path: str, output_path: str):
     )
 
     log_time("Image loading", timings["image_loading"])
+    log_memory("After image loading")
 
     # TECHNIQUE 1: GRAYSCALE
     stage_start = time.perf_counter()
@@ -201,10 +415,17 @@ def preprocess_image(input_path: str, output_path: str):
         cv2.COLOR_BGR2GRAY
     )
 
-    timings["grayscale"] = time.perf_counter() - stage_start
+    # Release the original color image.
+    del image
+
+    timings["grayscale"] = (
+        time.perf_counter() - stage_start
+    )
 
     print("Step 1: Grayscale conversion completed.")
+
     log_time("Grayscale conversion", timings["grayscale"])
+    log_memory("After grayscale conversion")
 
     # TECHNIQUE 2: RESIZE
     stage_start = time.perf_counter()
@@ -257,9 +478,12 @@ def preprocess_image(input_path: str, output_path: str):
             "Image dimensions are within the supported range."
         )
 
-    timings["resize"] = time.perf_counter() - stage_start
+    timings["resize"] = (
+        time.perf_counter() - stage_start
+    )
 
     log_time("Resize", timings["resize"])
+    log_memory("After resize")
 
     # TECHNIQUE 3: DENOISING
     stage_start = time.perf_counter()
@@ -272,7 +496,9 @@ def preprocess_image(input_path: str, output_path: str):
         searchWindowSize=21
     )
 
-    timings["denoising"] = time.perf_counter() - stage_start
+    timings["denoising"] = (
+        time.perf_counter() - stage_start
+    )
 
     print(
         f"Step 3: Denoising completed "
@@ -280,29 +506,55 @@ def preprocess_image(input_path: str, output_path: str):
     )
 
     log_time("Denoising", timings["denoising"])
+    log_memory("After denoising")
+
 
     # TECHNIQUE 4: DESKEWING
     stage_start = time.perf_counter()
 
-    _, binary_image = cv2.threshold(
+    # Use a smaller temporary image for skew detection.
+    detection_scale = 0.5
+
+    detection_image = cv2.resize(
         processed_image,
+        None,
+        fx=detection_scale,
+        fy=detection_scale,
+        interpolation=cv2.INTER_AREA
+    )
+
+    _, binary_image = cv2.threshold(
+        detection_image,
         0,
         255,
         cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
     )
 
-    edges = cv2.Canny(binary_image, 50, 150)
+    edges = cv2.Canny(
+        binary_image,
+        50,
+        150
+    )
+
+    del binary_image
+    del detection_image
 
     height, width = processed_image.shape[:2]
+    detection_width = int(width * detection_scale)
 
     lines = cv2.HoughLinesP(
         edges,
         rho=1,
         theta=math.pi / 1800,
         threshold=80,
-        minLineLength=max(40, width // 10),
+        minLineLength=max(
+            40,
+            detection_width // 10
+        ),
         maxLineGap=20
     )
+
+    del edges
 
     detected_angles = []
 
@@ -325,13 +577,18 @@ def preprocess_image(input_path: str, output_path: str):
             if abs(angle) <= MAX_SKEW_ANGLE:
                 detected_angles.append(angle)
 
+    del lines
+
     if detected_angles:
 
         skew_angle = statistics.median(detected_angles)
 
         if abs(skew_angle) >= MIN_DESKEW_ANGLE:
 
-            center = (width // 2, height // 2)
+            center = (
+                width // 2,
+                height // 2
+            )
 
             rotation_matrix = cv2.getRotationMatrix2D(
                 center,
@@ -368,9 +625,13 @@ def preprocess_image(input_path: str, output_path: str):
             "No suitable horizontal text lines detected."
         )
 
-    timings["deskewing"] = time.perf_counter() - stage_start
+    timings["deskewing"] = (
+        time.perf_counter() - stage_start
+    )
 
     log_time("Deskewing", timings["deskewing"])
+    log_memory("After deskewing")
+
 
     # TECHNIQUE 5: CONTRAST ENHANCEMENT
     stage_start = time.perf_counter()
@@ -397,6 +658,8 @@ def preprocess_image(input_path: str, output_path: str):
         timings["contrast_enhancement"]
     )
 
+    log_memory("After contrast enhancement")
+
     # TECHNIQUE 6: ADAPTIVE THRESHOLDING (TEMPORARILY SKIPPED)
 
     timings["adaptive_thresholding"] = 0.0
@@ -419,7 +682,9 @@ def preprocess_image(input_path: str, output_path: str):
     if not success:
         raise ValueError("Unable to save the preprocessed image.")
 
-    timings["saving"] = time.perf_counter() - stage_start
+    timings["saving"] = (
+        time.perf_counter() - stage_start
+    )
 
     final_height, final_width = processed_image.shape[:2]
 
@@ -428,7 +693,12 @@ def preprocess_image(input_path: str, output_path: str):
         f"{final_width}x{final_height}"
     )
 
-    log_time("Saving preprocessed image", timings["saving"])
+    log_time(
+        "Saving preprocessed image",
+        timings["saving"]
+    )
+
+    log_memory("After saving preprocessed image")
 
     timings["total_preprocessing"] = (
         time.perf_counter() - preprocessing_start
@@ -524,6 +794,8 @@ async def process_ocr(file: UploadFile = File(...)):
             f"{'ENABLED' if USE_PREPROCESSING else 'DISABLED'}"
         )
 
+        log_memory("At request start")
+
         # ==========================================
         # SAVE ORIGINAL UPLOADED IMAGE
         # ==========================================
@@ -535,10 +807,18 @@ async def process_ocr(file: UploadFile = File(...)):
             suffix=Path(file.filename or "").suffix.lower()
         ) as temporary_file:
 
-            shutil.copyfileobj(file.file, temporary_file)
+            shutil.copyfileobj(
+                file.file,
+                temporary_file
+            )
+
             temporary_path = temporary_file.name
 
-        upload_save_time = time.perf_counter() - stage_start
+        upload_save_time = (
+            time.perf_counter() - stage_start
+        )
+
+        log_memory("After uploaded image saved")
 
         # ==========================================
         # IMAGE DIMENSIONS
@@ -597,6 +877,8 @@ async def process_ocr(file: UploadFile = File(...)):
                 f"{'OCR Input':<30}: Original Uploaded Image"
             )
 
+        log_memory("Before PaddleOCR inference")
+
         # ==========================================
         # PADDLEOCR RECOGNITION
         # ==========================================
@@ -612,9 +894,13 @@ async def process_ocr(file: UploadFile = File(...)):
             return_word_box=True
         )
 
-        ocr_time = time.perf_counter() - ocr_start
+        ocr_time = (
+            time.perf_counter() - ocr_start
+        )
 
         print("PaddleOCR recognition completed.")
+
+        log_memory("After PaddleOCR inference")
 
         # ==========================================
         # FORMAT OCR RESULTS
@@ -665,6 +951,7 @@ async def process_ocr(file: UploadFile = File(...)):
                 bounding_box = None
 
                 if index < len(recognition_boxes):
+
                     bounding_box = recognition_boxes[index]
 
                     if hasattr(bounding_box, "tolist"):
@@ -673,20 +960,27 @@ async def process_ocr(file: UploadFile = File(...)):
                 polygon = None
 
                 if index < len(recognition_polygons):
+
                     polygon = recognition_polygons[index]
 
                     if hasattr(polygon, "tolist"):
                         polygon = polygon.tolist()
 
                 if "nationality" in (text or "").lower():
+
                     print("\n[NATIONALITY DEBUG]")
                     print("Text:", text)
                     print("Bounding box:", bounding_box)
-                    print("Bounding box center:", (
-                        (bounding_box[0] + bounding_box[2]) / 2,
-                        (bounding_box[1] + bounding_box[3]) / 2
-                    ))
 
+                    if bounding_box is not None and len(bounding_box) >= 4:
+
+                        print(
+                            "Bounding box center:",
+                            (
+                                (bounding_box[0] + bounding_box[2]) / 2,
+                                (bounding_box[1] + bounding_box[3]) / 2
+                            )
+                        )
 
                 ocr_output.append({
                     "text": text,
@@ -698,7 +992,19 @@ async def process_ocr(file: UploadFile = File(...)):
                     "polygon": polygon
                 })
 
-        formatting_time = time.perf_counter() - formatting_start
+        # Release temporary PaddleOCR inference results.
+        if results:
+            del result, data, result_data
+            del recognition_texts, confidence_scores
+            del text_words, recognition_boxes, recognition_polygons
+
+        del results
+
+        formatting_time = (
+            time.perf_counter() - formatting_start
+        )
+
+        log_memory("After OCR result formatting")
 
         # ==========================================
         # CONFIDENCE SUMMARY
@@ -731,7 +1037,9 @@ async def process_ocr(file: UploadFile = File(...)):
         # TOTAL PROCESSING TIME
         # ==========================================
 
-        total_time = time.perf_counter() - request_start
+        total_time = (
+            time.perf_counter() - request_start
+        )
 
         # ==========================================
         # DOCUMENT INFORMATION AND TIMINGS
@@ -740,7 +1048,11 @@ async def process_ocr(file: UploadFile = File(...)):
         print_section("PROCESSING TIME")
 
         log_time("Image Upload and Saving", upload_save_time)
-        log_time("Image Dimension Inspection", dimension_inspection_time)
+
+        log_time(
+            "Image Dimension Inspection",
+            dimension_inspection_time
+        )
 
         log_time(
             "Image Preprocessing",
@@ -761,6 +1073,7 @@ async def process_ocr(file: UploadFile = File(...)):
         print(f"{'HIGH Confidence':<30}: {high_count}")
         print(f"{'MODERATE Confidence':<30}: {moderate_count}")
         print(f"{'NEEDS REVIEW':<30}: {needs_review_count}")
+
         print(
             f"{'Needs Review Percentage':<30}: "
             f"{flagged_percentage:.2f}%"
@@ -805,14 +1118,13 @@ async def process_ocr(file: UploadFile = File(...)):
         print_separator("=")
         print("\n")
 
-        
-        # ==========================================
-        # API RESPONSE
-        # ==========================================
-
         # ==========================================
         # DOCUMENT TYPE DETECTION
         # ==========================================
+
+        print_section("DOCUMENT TYPE DETECTION")
+
+        log_memory("Before document type detection")
 
         # Identify whether the uploaded document is a CMDI Health Record.
         is_health_record = is_cmdi_health_record(ocr_output)
@@ -826,11 +1138,14 @@ async def process_ocr(file: UploadFile = File(...)):
         is_medicine = False
 
         if is_health_record:
+
             print("[KLARO] CMDI Health Record detected.")
 
             # Use the original uploaded image for checkbox detection.
             # Keep OCR dimensions for text extraction.
-            ocr_width, ocr_height = get_image_dimensions(ocr_input_path)
+            ocr_width, ocr_height = get_image_dimensions(
+                ocr_input_path
+            )
 
             # Existing Health Record processor.
             structured_output = build_structured_record(
@@ -841,13 +1156,17 @@ async def process_ocr(file: UploadFile = File(...)):
             )
 
         else:
+
             # Check whether the uploaded document is a Visitation Log.
             is_visitation = is_visitation_log(ocr_output)
 
             if is_visitation:
+
                 print("[KLARO] Visitation Log detected.")
 
-                ocr_width, ocr_height = get_image_dimensions(ocr_input_path)
+                ocr_width, ocr_height = get_image_dimensions(
+                    ocr_input_path
+                )
 
                 # Separate Visitation Log processor.
                 visitation_output = build_visitation_record(
@@ -858,13 +1177,17 @@ async def process_ocr(file: UploadFile = File(...)):
                 )
 
             else:
+
                 # Check whether the uploaded document is a Medicine Log.
                 is_medicine = is_medicine_log(ocr_output)
 
                 if is_medicine:
+
                     print("[KLARO] Medicine Log detected.")
 
-                    ocr_width, ocr_height = get_image_dimensions(ocr_input_path)
+                    ocr_width, ocr_height = get_image_dimensions(
+                        ocr_input_path
+                    )
 
                     # Separate Medicine Log processor.
                     medicine_output = build_medicine_record(
@@ -875,10 +1198,22 @@ async def process_ocr(file: UploadFile = File(...)):
                     )
 
                 else:
-                    print("[KLARO] No supported structured document detected.")
-                    print("[KLARO] Returning standard OCR results.")
 
-        return {
+                    print(
+                        "[KLARO] No supported structured document detected."
+                    )
+
+                    print(
+                        "[KLARO] Returning standard OCR results."
+                    )
+
+        log_memory("After document processing")
+
+        # ==========================================
+        # API RESPONSE
+        # ==========================================
+
+        response = {
             "success": True,
             "filename": file.filename,
             "total_lines": total_lines,
@@ -911,6 +1246,9 @@ async def process_ocr(file: UploadFile = File(...)):
             "results": ocr_output
         }
 
+        log_memory("Before returning API response")
+
+        return response
 
     except HTTPException:
         raise
@@ -919,6 +1257,8 @@ async def process_ocr(file: UploadFile = File(...)):
 
         print(f"\nKLARO OCR ERROR: {error}")
         traceback.print_exc()
+
+        log_memory("After OCR exception")
 
         raise HTTPException(
             status_code=500,

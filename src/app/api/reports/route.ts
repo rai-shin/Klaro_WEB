@@ -3,14 +3,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiSession } from "@/lib/auth-guard";
 
-type ReportPeriod = "week" | "month";
+type ReportPeriod = "today" | "week" | "month";
 
 function getDateRange(period: ReportPeriod) {
   const now = new Date();
   const start = new Date(now);
 
-  if (period === "week") {
-    // Monday is the first day of the week.
+  if (period === "today") {
+    start.setHours(0, 0, 0, 0);
+  } else if (period === "week") {
     const day = start.getDay();
     const daysSinceMonday = (day + 6) % 7;
 
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
     const requestedPeriod =
       request.nextUrl.searchParams.get("period") || "month";
 
-    if (!["week", "month"].includes(requestedPeriod)) {
+    if (!["today", "week", "month"].includes(requestedPeriod)) {
       return NextResponse.json(
         { message: "Invalid report period." },
         { status: 400 }
@@ -52,6 +53,8 @@ export async function GET(request: NextRequest) {
       archivedPatients,
       newPatients,
       patientsByProgram,
+      patientsByYearLevel,
+      patientsByGender,
       patientsWithDocuments,
       totalVisits,
       visitsByComplaint,
@@ -87,6 +90,20 @@ export async function GET(request: NextRequest) {
         where: { isArchived: false },
         _count: { id: true },
         orderBy: { _count: { id: "desc" } },
+      }),
+
+      prisma.patient.groupBy({
+        by: ["grade"],
+        where: { isArchived: false },
+        _count: { id: true },
+        orderBy: { grade: "asc" },
+      }),
+
+      prisma.patient.groupBy({
+        by: ["sex"],
+        where: { isArchived: false },
+        _count: { id: true },
+        orderBy: { sex: "asc" },
       }),
 
       prisma.patient.count({
@@ -145,9 +162,7 @@ export async function GET(request: NextRequest) {
       prisma.medicineBatch.findMany({
         where: {
           remaining: { gt: 0, lte: 50 },
-          OR: [
-            { expirationDate: { gte: new Date() } },
-          ],
+          OR: [{ expirationDate: { gte: new Date() } }],
         },
         include: {
           medicine: true,
@@ -170,16 +185,16 @@ export async function GET(request: NextRequest) {
       // OCR
       prisma.document.findMany({
         where: {
-            isArchived: false,
-            ocrResult: {
+          isArchived: false,
+          ocrResult: {
             is: {
-                createdAt: dateFilter,
+              createdAt: dateFilter,
             },
-            },
+          },
         },
         include: { ocrResult: true },
         orderBy: { createdAt: "desc" },
-        }),
+      }),
 
       prisma.document.count({
         where: {
@@ -296,8 +311,56 @@ export async function GET(request: NextRequest) {
           0,
           totalActivePatients - totalPatientsWithRecords
         ),
+
         byProgram: patientsByProgram.map((item) => ({
           program: item.program || "Unspecified",
+          count: item._count.id,
+        })),
+
+        byYearLevel: patientsByYearLevel.reduce<
+          { yearLevel: string; count: number }[]
+        >((result, item) => {
+          const grade = (item.grade || "").trim().toLowerCase();
+
+          const yearLevelMap: Record<string, string> = {
+            "1st year": "1st Year",
+            "first year": "1st Year",
+            "1": "1st Year",
+            "2nd year": "2nd Year",
+            "second year": "2nd Year",
+            "2": "2nd Year",
+            "3rd year": "3rd Year",
+            "third year": "3rd Year",
+            "3": "3rd Year",
+            "4th year": "4th Year",
+            "fourth year": "4th Year",
+            "4": "4th Year",
+          };
+
+          const yearLevel = yearLevelMap[grade];
+
+          if (!yearLevel) return result;
+
+          const existing = result.find(
+            (entry) => entry.yearLevel === yearLevel
+          );
+
+          if (existing) {
+            existing.count += item._count.id;
+          } else {
+            result.push({
+              yearLevel,
+              count: item._count.id,
+            });
+          }
+
+          return result;
+        }, []).sort((a, b) =>
+          a.yearLevel.localeCompare(b.yearLevel)
+        ),
+
+        byGender: patientsByGender.map((item) => ({
+          gender: item.sex || "Unspecified",
           count: item._count.id,
         })),
       },

@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AppLayout from "@/components/AppLayout";
+import LoadingScreen from "@/components/LoadingScreen";
 import {
   Users,
   UserMinus,
@@ -20,12 +21,13 @@ import {
   FileSpreadsheet,
   FileDown,
   Loader2,
+  ChevronDown,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
-type Period = "week" | "month";
+type Period = "today" | "week" | "month";
 type Tab = "patients" | "visits" | "medicine" | "ocr";
 
 type ReportData = {
@@ -41,9 +43,17 @@ type ReportData = {
     withDocuments: number;
     withoutDocuments: number;
     byProgram: {
-      program: string;
-      count: number;
-    }[];
+    program: string;
+    count: number;
+  }[];
+  byYearLevel: {
+    yearLevel: string;
+    count: number;
+  }[];
+  byGender: {
+    gender: string;
+    count: number;
+  }[];
   };
   visits: {
     total: number;
@@ -110,8 +120,16 @@ const formatMonth = (value: string) =>
     year: "numeric",
   });
 
-const periodLabel = (period: Period) =>
-  period === "week" ? "This week" : "This month";
+const periodLabel = (period: Period) => {
+  switch (period) {
+    case "today":
+      return "Today";
+    case "week":
+      return "This week";
+    case "month":
+      return "This month";
+  }
+};
 
 function SummaryCard({
   title,
@@ -310,7 +328,9 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState<Period>("month");
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [error, setError] = useState("");
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   const fetchReports = useCallback(async () => {
     setLoading(true);
@@ -339,6 +359,7 @@ export default function ReportsPage() {
       );
     } finally {
       setLoading(false);
+      setIsInitialLoading(false);
     }
   }, [period]);
 
@@ -355,7 +376,7 @@ export default function ReportsPage() {
     if (activeTab === "patients") {
       return [
         ["Metric", "Value"],
-        ["Registered active patients", data.patients.total],
+        ["Total Registered Patients", data.patients.total],
         ["Archived patients", data.patients.archived],
         ["Newly registered", data.patients.newlyRegistered],
         ["With active documents", data.patients.withDocuments],
@@ -364,6 +385,18 @@ export default function ReportsPage() {
         ["Program", "Patients"],
         ...data.patients.byProgram.map((item) => [
           item.program,
+          item.count,
+        ]),
+        [],
+        ["Year Level", "Patients"],
+        ...data.patients.byYearLevel.map((item) => [
+          item.yearLevel,
+          item.count,
+        ]),
+        [],
+        ["Gender", "Patients"],
+        ...data.patients.byGender.map((item) => [
+          item.gender,
           item.count,
         ]),
       ];
@@ -460,6 +493,8 @@ export default function ReportsPage() {
   const exportExcel = async () => {
     if (!data) return;
 
+    setExportMenuOpen(false);
+
     try {
       const worksheet = XLSX.utils.aoa_to_sheet([
         [`Klaro ${reportTitle} Report`],
@@ -496,6 +531,8 @@ export default function ReportsPage() {
 
   const exportPDF = async () => {
     if (!data) return;
+
+    setExportMenuOpen(false);
 
     try {
       const pdf = new jsPDF();
@@ -551,7 +588,7 @@ export default function ReportsPage() {
   const patientCards = data
     ? [
         {
-          title: "Registered",
+          title: "Total Registered Patients",
           value: formatNumber(data.patients.total),
           subtitle: "active patients",
           icon: Users,
@@ -582,7 +619,7 @@ export default function ReportsPage() {
         {
           title: "Total visits",
           value: formatNumber(data.visits.total),
-          subtitle: period === "week" ? "this week" : "this month",
+          subtitle: periodLabel(period).toLowerCase(),
           icon: Stethoscope,
         },
         {
@@ -615,7 +652,7 @@ export default function ReportsPage() {
         {
           title: "Units dispensed",
           value: formatNumber(data.medicine.totalDispensed),
-          subtitle: period === "week" ? "this week" : "this month",
+          subtitle: periodLabel(period).toLowerCase(),
           icon: Pill,
         },
         {
@@ -646,7 +683,7 @@ export default function ReportsPage() {
         {
           title: "Documents processed",
           value: formatNumber(data.ocr.totalProcessed),
-          subtitle: period === "week" ? "this week" : "this month",
+          subtitle: periodLabel(period).toLowerCase(),
           icon: ScanText,
         },
         {
@@ -681,6 +718,10 @@ export default function ReportsPage() {
 
   const monthText = data ? formatMonth(data.dateRange.start) : "";
 
+  if (isInitialLoading) {
+    return <LoadingScreen />;
+  }
+
   return (
     <AppLayout>
       <div className="min-h-screen bg-[#F7F9FC] px-4 py-7 sm:px-6 sm:py-8 lg:px-8">
@@ -711,29 +752,70 @@ export default function ReportsPage() {
                 }
                 className="h-11 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC]"
               >
-                <option value="week">This week</option>
                 <option value="month">This month</option>
+                <option value="week">This week</option>
+                <option value="today">Today</option>
               </select>
 
-              <button
-                type="button"
-                onClick={exportExcel}
-                disabled={!data || loading}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#C5D5E8] bg-white px-4 text-sm font-semibold text-[#0F2F8F] transition hover:bg-[#F1F6FC] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <FileSpreadsheet size={17} />
-                Export Excel
-              </button>
+              {/* EXPORT DROPDOWN */}
 
-              <button
-                type="button"
-                onClick={exportPDF}
-                disabled={!data || loading}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-4 text-sm font-semibold text-white shadow-[0_2px_6px_rgba(30,79,216,0.28)] transition hover:bg-[#1944C5] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <FileDown size={17} />
-                Export {activeTab === "patients" ? "Patients" : reportTitle} PDF
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExportMenuOpen((previous) => !previous)
+                  }
+                  disabled={!data || loading}
+                  aria-haspopup="true"
+                  aria-expanded={exportMenuOpen}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-4 text-sm font-semibold text-white shadow-[0_2px_6px_rgba(30,79,216,0.28)] transition hover:bg-[#1944C5] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Export
+                  <ChevronDown
+                    size={16}
+                    className={`transition-transform ${
+                      exportMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {exportMenuOpen && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Close export menu"
+                      className="fixed inset-0 z-10 cursor-default"
+                      onClick={() => setExportMenuOpen(false)}
+                    />
+
+                    <div className="absolute right-0 z-20 mt-2 w-48 overflow-hidden rounded-lg border border-[#E3EBF5] bg-white py-1 shadow-lg">
+                      <button
+                        type="button"
+                        onClick={exportExcel}
+                        className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-[#334155] transition hover:bg-[#F1F6FC]"
+                      >
+                        <FileSpreadsheet
+                          size={17}
+                          className="text-[#1B6B3D]"
+                        />
+                        Export Excel
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={exportPDF}
+                        className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-[#334155] transition hover:bg-[#F1F6FC]"
+                      >
+                        <FileDown
+                          size={17}
+                          className="text-[#1E4FD8]"
+                        />
+                        Export PDF
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
@@ -823,57 +905,89 @@ export default function ReportsPage() {
               {/* PATIENTS */}
 
               {activeTab === "patients" && (
-                <div className="flex flex-wrap gap-4">
-                  <div className="min-w-0 flex-[1_1_380px]">
-                    <ReportPanel
-                      title="Patients by program"
-                      subtitle={`${periodLabel(period)} · ${monthText}`}
-                    >
-                      <HorizontalBars
-                        items={data.patients.byProgram}
-                        labelKey="program"
-                        valueKey="count"
-                      />
-                    </ReportPanel>
+                <div className="space-y-4">
+                  {/* PATIENTS BY PROGRAM */}
+
+                  <div className="flex flex-wrap gap-4">
+                    <div className="min-w-0 flex-[1_1_380px]">
+                      <ReportPanel
+                        title="Patients by program"
+                        subtitle="Active registered patients grouped by program"
+                      >
+                        <HorizontalBars
+                          items={data.patients.byProgram}
+                          labelKey="program"
+                          valueKey="count"
+                        />
+                      </ReportPanel>
+                    </div>
+
+                    <div className="min-w-0 flex-[2_1_460px]">
+                      <ReportPanel title="Registered patients">
+                        <DataTable
+                          headers={[
+                            "Program",
+                            "Patients",
+                            "Share",
+                            "Records",
+                          ]}
+                          rows={data.patients.byProgram.map((item) => {
+                            const share =
+                              data.patients.total > 0
+                                ? Math.round(
+                                    (item.count / data.patients.total) * 100
+                                  )
+                                : 0;
+
+                            return [
+                              <span className="font-semibold" key="program">
+                                {item.program}
+                              </span>,
+                              formatNumber(item.count),
+                              `${share}%`,
+                              <StatusBadge
+                                key="status"
+                                label="Complete"
+                                type="green"
+                              />,
+                            ];
+                          })}
+                        />
+                      </ReportPanel>
+                    </div>
                   </div>
 
-                  <div className="min-w-0 flex-[2_1_460px]">
-                    <ReportPanel title="Registered patients">
-                      <DataTable
-                        headers={[
-                          "Program",
-                          "Patients",
-                          "Share",
-                          "Records",
-                        ]}
-                        rows={data.patients.byProgram.map((item) => {
-                          const share =
-                            data.patients.total > 0
-                              ? Math.round(
-                                  (item.count / data.patients.total) * 100
-                                )
-                              : 0;
+                  {/* PATIENTS BY YEAR LEVEL AND GENDER */}
+                  <div className="flex flex-wrap gap-4">
+                    <div className="min-w-0 flex-[1_1_380px]">
+                      <ReportPanel
+                        title="Patients by year level"
+                        subtitle="Active registered patients grouped by year level"
+                      >
+                        <HorizontalBars
+                          items={data.patients.byYearLevel}
+                          labelKey="yearLevel"
+                          valueKey="count"
+                          color="bg-[#218779]"
+                        />
+                      </ReportPanel>
+                    </div>
 
-                          return [
-                            <span
-                              className="font-semibold"
-                              key="program"
-                            >
-                              {item.program}
-                            </span>,
-                            formatNumber(item.count),
-                            `${share}%`,
-                            <StatusBadge
-                              key="status"
-                              label="Complete"
-                              type="green"
-                            />,
-                          ];
-                        })}
-                      />
-                    </ReportPanel>
+                    <div className="min-w-0 flex-[1_1_380px]">
+                      <ReportPanel
+                        title="Patients by gender"
+                        subtitle="Active registered patients grouped by recorded gender"
+                      >
+                        <HorizontalBars
+                          items={data.patients.byGender}
+                          labelKey="gender"
+                          valueKey="count"
+                          color="bg-[#7C5CC4]"
+                        />
+                      </ReportPanel>
+                    </div>
                   </div>
-                </div>
+                  </div>
               )}
 
               {/* VISITS */}

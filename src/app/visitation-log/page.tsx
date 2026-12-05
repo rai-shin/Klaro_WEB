@@ -1,10 +1,10 @@
-
 "use client";
 
 import { MEDICINE_DICTIONARY } from "@/lib/medicine-dictionary";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
+import LoadingScreen from "@/components/LoadingScreen";
 import {
   Menu,
   Plus,
@@ -17,6 +17,11 @@ import {
   CheckCircle2,
   AlertTriangle,
   Loader2,
+  ChevronDown,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Filter,
 } from "lucide-react";
 
 type Patient = {
@@ -41,6 +46,7 @@ type VisitationRecord = {
   medicineGiven: string | null;
   quantity: string | null;
   adviserInformed: string;
+  adviserName: string | null;
   guardianInformed: string;
   finalEvaluation: string | null;
   timeOut: string | null;
@@ -59,6 +65,7 @@ type VisitationForm = {
   medicineGiven: string;
   qty: string;
   adviserInformed: string;
+  adviserName: string;
   guardianInformed: string;
   finalEvaluation: string;
   timeOut: string;
@@ -118,6 +125,7 @@ const emptyForm: VisitationForm = {
   medicineGiven: "",
   qty: "",
   adviserInformed: "No",
+  adviserName: "",
   guardianInformed: "No",
   finalEvaluation: "",
   timeOut: "",
@@ -126,6 +134,37 @@ const emptyForm: VisitationForm = {
 
 const fieldClass =
   "w-full rounded-lg border border-[#E1E7EF] bg-[#F7F9FC] px-3 py-2.5 text-sm text-[#0F172A] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-blue-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:focus:ring-blue-900";
+
+const tableBorder = "border-[#94A3B8] dark:border-gray-600";
+
+// Pagination settings
+const RECORDS_PER_PAGE = 7;
+
+type VisitationFilterKey =
+  | "visitDate"
+  | "timeIn"
+  | "fullName"
+  | "courseYearBlock"
+  | "complaint"
+  | "medicineGiven"
+  | "quantity"
+  | "adviserInformed"
+  | "guardianInformed"
+  | "finalEvaluation"
+  | "timeOut"
+  | "nod";
+
+type VisitationFilters = Partial<Record<VisitationFilterKey, string>>;
+type SortDirection = "asc" | "desc";
+type SortConfig = { key: VisitationFilterKey; direction: SortDirection } | null;
+
+const TEXT_FILTERS: Partial<Record<VisitationFilterKey, string>> = {
+  fullName: "Fullname",
+  courseYearBlock: "Course / Yr / Bloc / Staff / Faculty",
+  complaint: "Complaint",
+  finalEvaluation: "Final Evaluation",
+  nod: "N.O.D.",
+};
 
 const ocrFields: {
   key: keyof OcrVisitationEntry;
@@ -308,6 +347,16 @@ function VisitationLogContent() {
   const [records, setRecords] = useState<VisitationRecord[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [columnFilters, setColumnFilters] = useState<VisitationFilters>({});
+  const [activeFilter, setActiveFilter] = useState<VisitationFilterKey | null>(null);
+  const [filterDraft, setFilterDraft] = useState("");
+  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [visitorType, setVisitorType] = useState<
@@ -315,6 +364,7 @@ function VisitationLogContent() {
   >("registered");
 
   const [isLoading, setIsLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -384,6 +434,7 @@ function VisitationLogContent() {
       );
     } finally {
       setIsLoading(false);
+      setIsInitialLoading(false);
     }
   }, []);
 
@@ -415,25 +466,192 @@ function VisitationLogContent() {
     });
   }, [patientIdFromUrl, patients]);
 
+  const medicineFilterOptions = useMemo(
+    () => Array.from(
+      new Set(records.map((record) => record.medicineGiven?.trim()).filter(Boolean) as string[])
+    ).sort((a, b) => a.localeCompare(b)),
+    [records]
+  );
+
   const filteredRecords = useMemo(() => {
-    const search = searchTerm.toLowerCase();
-
-    return records.filter((record) => {
-      const patientName =
-        getPatientName(record.patient) || record.visitorName || "";
-
-      return [
+    const search = searchTerm.trim().toLowerCase();
+    const filtered = records.filter((record) => {
+      const patientName = getPatientName(record.patient) || record.visitorName || "";
+      const searchValues = [
         patientName,
         record.patient?.studentId || "",
         record.courseYearBlock || "",
         record.complaint || "",
         record.medicineGiven || "",
         record.nod || "",
-      ].some((value) =>
-        value.toLowerCase().includes(search)
-      );
+        record.finalEvaluation || "",
+        record.adviserName || "",
+      ];
+      if (search && !searchValues.some((value) => value.toLowerCase().includes(search))) return false;
+
+      const valueFor = (key: VisitationFilterKey): string => {
+        switch (key) {
+          case "visitDate": return record.visitDate?.slice(0, 10) || "";
+          case "timeIn": return record.timeIn || "";
+          case "fullName": return patientName;
+          case "courseYearBlock": return record.courseYearBlock || "";
+          case "complaint": return record.complaint || "";
+          case "medicineGiven": return record.medicineGiven || "";
+          case "quantity": return record.quantity || "";
+          case "adviserInformed": return record.adviserInformed || "";
+          case "guardianInformed": return record.guardianInformed || "";
+          case "finalEvaluation": return record.finalEvaluation || "";
+          case "timeOut": return record.timeOut || "";
+          case "nod": return record.nod || "";
+        }
+      };
+
+      return (Object.entries(columnFilters) as [VisitationFilterKey, string][]).every(([key, value]) => {
+        if (!value) return true;
+        const current = valueFor(key);
+        if (key === "visitDate") {
+          const [from, to] = value.split("|");
+          return (!from || current >= from) && (!to || current <= to);
+        }
+        if (key === "adviserInformed" || key === "guardianInformed" || key === "medicineGiven") {
+          return current.toLowerCase() === value.toLowerCase();
+        }
+        if (key === "quantity") return current.toLowerCase().includes(value.toLowerCase());
+        return current.toLowerCase().includes(value.toLowerCase());
+      });
     });
-  }, [records, searchTerm]);
+
+    if (!sortConfig) return filtered;
+    const direction = sortConfig.direction === "asc" ? 1 : -1;
+    const key = sortConfig.key;
+    const getValue = (record: VisitationRecord): string => {
+      switch (key) {
+        case "visitDate": return record.visitDate?.slice(0, 10) || "";
+        case "timeIn": return record.timeIn || "";
+        case "fullName": return getPatientName(record.patient) || record.visitorName || "";
+        case "courseYearBlock": return record.courseYearBlock || "";
+        case "complaint": return record.complaint || "";
+        case "medicineGiven": return record.medicineGiven || "";
+        case "quantity": return record.quantity || "";
+        case "adviserInformed": return record.adviserName || record.adviserInformed || "";
+        case "guardianInformed": return record.guardianInformed || "";
+        case "finalEvaluation": return record.finalEvaluation || "";
+        case "timeOut": return record.timeOut || "";
+        case "nod": return record.nod || "";
+      }
+    };
+    return [...filtered].sort((a, b) => {
+      if (key === "quantity") {
+        const aNumber = Number.parseFloat(getValue(a));
+        const bNumber = Number.parseFloat(getValue(b));
+        if (Number.isFinite(aNumber) && Number.isFinite(bNumber)) return (aNumber - bNumber) * direction;
+      }
+      return getValue(a).localeCompare(getValue(b), undefined, { numeric: true, sensitivity: "base" }) * direction;
+    });
+  }, [records, searchTerm, columnFilters, sortConfig]);
+
+  const hasActiveFilters = Object.values(columnFilters).some(Boolean);
+  const hasActiveSearch = Boolean(searchTerm.trim());
+  const hasActiveCriteria = hasActiveSearch || hasActiveFilters;
+
+  function toggleSort(key: VisitationFilterKey) {
+    setSortConfig((previous) => previous?.key === key
+      ? { key, direction: previous.direction === "asc" ? "desc" : "asc" }
+      : { key, direction: "asc" });
+  }
+
+  function clearAllFilters() {
+    setSearchTerm("");
+    setColumnFilters({});
+    setActiveFilter(null);
+    setFilterDraft("");
+  }
+
+  function openColumnFilter(key: VisitationFilterKey) {
+    setActiveFilter((previous) => previous === key ? null : key);
+    setFilterDraft(columnFilters[key] || "");
+  }
+
+  function applyColumnFilter(key: VisitationFilterKey) {
+    setColumnFilters((previous) => {
+      const next = { ...previous };
+      const isEmptyDateRange = key === "visitDate" && !filterDraft.replace("|", "").trim();
+      if (filterDraft.trim() && !isEmptyDateRange) next[key] = filterDraft.trim();
+      else delete next[key];
+      return next;
+    });
+    setActiveFilter(null);
+  }
+
+  function renderSortableHeader(label: string, key: VisitationFilterKey, filterType?: "text" | "date" | "select", options: string[] = []) {
+    const isOpen = activeFilter === key;
+    const isFiltered = Boolean(columnFilters[key]);
+    // Only columns without a filter control are sortable. Text and dropdown filter columns are filter-only.
+    const isSortable = filterType === undefined;
+    const isSorted = isSortable && sortConfig?.key === key;
+    const dateParts = (isOpen && key === "visitDate" ? filterDraft : columnFilters.visitDate || "|").split("|");
+    return (
+      <th className={`relative border px-2 py-2 ${tableBorder}`}>
+        <div className="flex min-w-0 items-center justify-center gap-1">
+          <span>{label}</span>
+          {isSortable && (
+            <button type="button" onClick={() => toggleSort(key)} title={`Sort ${label}`} aria-label={`Sort ${label}`} className={`rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${isSorted ? "text-[#1E4FD8] dark:text-blue-400" : "text-[#64748B]"}`}>
+              {isSorted ? (sortConfig?.direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />) : <ArrowUpDown size={13} />}
+            </button>
+          )}
+          {filterType && <button type="button" onClick={() => openColumnFilter(key)} title={`Filter ${label}`} aria-label={`Filter ${label}`} className={`rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${isFiltered || isOpen ? "text-[#1E4FD8] dark:text-blue-400" : "text-[#64748B]"}`}><Filter size={13} /></button>}
+        </div>
+        {isOpen && filterType && (
+          <>
+            <button type="button" aria-label="Close filter" className="fixed inset-0 z-30 cursor-default" onClick={() => setActiveFilter(null)} />
+            <div className="absolute left-1/2 top-full z-40 mt-2 w-64 -translate-x-1/2 rounded-lg border border-[#CBD5E1] bg-white p-3 text-left normal-case shadow-xl dark:border-gray-700 dark:bg-gray-900" onClick={(event) => event.stopPropagation()}>
+              <p className="mb-2 text-xs font-semibold text-[#0F2F8F] dark:text-gray-100">Filter {label}</p>
+              {filterType === "text" && <input autoFocus type="text" value={filterDraft} onChange={(event) => setFilterDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") applyColumnFilter(key); }} placeholder={`Type ${label.toLowerCase()}...`} className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal normal-case text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100" />}
+              {filterType === "select" && <select autoFocus value={filterDraft} onChange={(event) => setFilterDraft(event.target.value)} className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>}
+              {filterType === "date" && <div className="space-y-2"><label className="block text-xs font-medium text-[#64748B]">From<input type="date" value={dateParts[0] || ""} onChange={(event) => setFilterDraft(`${event.target.value}|${dateParts[1] || ""}`)} className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100" /></label><label className="block text-xs font-medium text-[#64748B]">To<input type="date" value={dateParts[1] || ""} onChange={(event) => setFilterDraft(`${dateParts[0] || ""}|${event.target.value}`)} className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100" /></label></div>}
+              <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => { setFilterDraft(""); if (filterType === "date") setColumnFilters((previous) => { const next = { ...previous }; delete next.visitDate; return next; }); else setColumnFilters((previous) => { const next = { ...previous }; delete next[key]; return next; }); setActiveFilter(null); }} className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#64748B] hover:bg-gray-100 dark:hover:bg-gray-800">Clear</button><button type="button" onClick={() => applyColumnFilter(key)} className="rounded-md bg-[#1E4FD8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1741B5]">Apply</button></div>
+            </div>
+          </>
+        )}
+      </th>
+    );
+  }
+
+  // Calculate pagination values from the filtered records
+  const totalPages = Math.ceil(
+    filteredRecords.length / RECORDS_PER_PAGE
+  );
+
+  const paginatedRecords = useMemo(() => {
+    const startIndex = (currentPage - 1) * RECORDS_PER_PAGE;
+    const endIndex = startIndex + RECORDS_PER_PAGE;
+
+    return filteredRecords.slice(startIndex, endIndex);
+  }, [filteredRecords, currentPage]);
+
+  const firstRecord =
+    filteredRecords.length === 0
+      ? 0
+      : (currentPage - 1) * RECORDS_PER_PAGE + 1;
+
+  const lastRecord = Math.min(
+    currentPage * RECORDS_PER_PAGE,
+    filteredRecords.length
+  );
+
+  // Reset pagination whenever search, filters, or sorting changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, columnFilters, sortConfig]);
+
+  // Keep the current page within the available page range
+  useEffect(() => {
+    if (totalPages === 0) {
+      setCurrentPage(1);
+    } else if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   function handleChange(
     field: keyof VisitationForm,
@@ -503,6 +721,10 @@ function VisitationLogContent() {
           medicineGiven: form.medicineGiven,
           quantity: form.qty,
           adviserInformed: form.adviserInformed,
+          adviserName:
+            form.adviserInformed === "Yes"
+              ? form.adviserName.trim()
+              : null,
           guardianInformed: form.guardianInformed,
           finalEvaluation: form.finalEvaluation,
           timeOut: form.timeOut,
@@ -894,6 +1116,11 @@ function VisitationLogContent() {
     }
   }
 
+  if (isInitialLoading) {
+    return <LoadingScreen />;
+  }
+
+
   return (
     <div className="min-h-screen bg-[#F7F9FC] dark:bg-gray-950">
       <Sidebar
@@ -920,39 +1147,87 @@ function VisitationLogContent() {
                   Visitation Log
                 </h1>
                 <p className="mt-1 text-sm text-[#475569] dark:text-gray-400">
-                  Log clinic visits by ID scan, logbook scan or manual entry.
+                  Log clinic visits through logbook scanning or manual entry.
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <button
-                type="button"
-                disabled
-                title="ID scanning will be available in a later development stage."
-                className="flex cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-[#B8E5D9] bg-[#CDEEE6] px-4 py-2.5 text-sm font-semibold text-[#176B5B] opacity-75"
-              >
-                <ScanLine size={17} />
-                Scan ID
-              </button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {/* Compact search moved into the header */}
+              <div className="relative w-full sm:w-64 lg:w-72">
+                <Search
+                  size={16}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
+                />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search visitation records..."
+                  aria-label="Search visitation records"
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-white py-2.5 pl-9 pr-3 text-sm text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#1E4FD8] focus:ring-2 focus:ring-blue-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:focus:ring-blue-900"
+                />
+              </div>
 
-              <button
-                type="button"
-                onClick={openOcrModal}
-                className="flex items-center justify-center gap-2 rounded-lg border border-[#E1E7EF] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F2F8F] shadow-sm transition hover:bg-[#F7F9FC] dark:border-gray-700 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-gray-800"
-              >
-                <ScanLine size={17} />
-                Scan logbook
-              </button>
+              {/* Add dropdown */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsAddMenuOpen((previous) => !previous)}
+                  aria-expanded={isAddMenuOpen}
+                  aria-haspopup="menu"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1741B5] sm:w-auto"
+                >
+                  <Plus size={17} />
+                  Add
+                  <ChevronDown
+                    size={16}
+                    className={`transition-transform ${isAddMenuOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
 
-              <button
-                type="button"
-                onClick={openModal}
-                className="flex items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1741B5]"
-              >
-                <Plus size={17} />
-                Add manually
-              </button>
+                {isAddMenuOpen && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Close add menu"
+                      className="fixed inset-0 z-30 cursor-default"
+                      onClick={() => setIsAddMenuOpen(false)}
+                    />
+
+                    <div
+                      role="menu"
+                      className="absolute right-0 z-40 mt-2 w-full min-w-[180px] overflow-hidden rounded-lg border border-[#CBD5E1] bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900 sm:w-48"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsAddMenuOpen(false);
+                          openModal();
+                        }}
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium text-[#475569] transition hover:bg-[#F1F5F9] dark:text-gray-200 dark:hover:bg-gray-800"
+                      >
+                        <Plus size={16} className="text-[#1E4FD8]" />
+                        Manual
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsAddMenuOpen(false);
+                          openOcrModal();
+                        }}
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium text-[#475569] transition hover:bg-[#F1F5F9] dark:text-gray-200 dark:hover:bg-gray-800"
+                      >
+                        <ScanLine size={16} className="text-[#1E4FD8]" />
+                        Scan logbook
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
@@ -963,26 +1238,19 @@ function VisitationLogContent() {
           )}
 
           {/* Records */}
-          <section className="overflow-hidden rounded-xl border border-[#E1E7EF] bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
-            {/* Search */}
-            <div className="flex flex-col gap-3 border-b border-[#E1E7EF] p-4 dark:border-gray-700 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:max-w-md">
-                <Search
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
-                />
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search by patient, complaint, medicine or nurse"
-                  className="w-full rounded-lg border border-[#E1E7EF] bg-white py-2.5 pl-10 pr-4 text-sm text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#1E4FD8] focus:ring-2 focus:ring-blue-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:focus:ring-blue-900"
-                />
-              </div>
+          <section className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
+            {/* Table summary */}
+            <div className="flex items-center justify-between border-b border-[#CBD5E1] p-4 dark:border-gray-700">
+              <h2 className="text-sm font-semibold text-[#0F2F8F] dark:text-gray-100">
+                Visitation Records
+              </h2>
 
-              <p className="text-xs font-medium text-[#64748B] dark:text-gray-400">
-                {filteredRecords.length} of {records.length} visits
-              </p>
+              <div className="flex items-center gap-3">
+                {(hasActiveCriteria || sortConfig) && <button type="button" onClick={() => { clearAllFilters(); setSortConfig(null); }} className="text-xs font-semibold text-[#1E4FD8] hover:underline dark:text-blue-400">Clear filters / sort</button>}
+                <p className="whitespace-nowrap text-xs font-medium text-[#64748B] dark:text-gray-400">
+                  {filteredRecords.length} of {records.length} visits
+                </p>
+              </div>
             </div>
 
             {/* Table */}
@@ -992,41 +1260,32 @@ function VisitationLogContent() {
                   <tr className="bg-[#E8F0F9] text-center font-semibold text-[#0F2F8F] dark:bg-blue-950/40 dark:text-gray-200">
                     <th
                       colSpan={6}
-                      className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700"
+                      className={`border px-3 py-3 ${tableBorder}`}
                     >
                       TO BE ACCOMPLISHED BY THE PATIENT/CLIENT
                     </th>
                     <th
                       colSpan={7}
-                      className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700"
+                      className={`border px-3 py-3 ${tableBorder}`}
                     >
                       TO BE ACCOMPLISHED BY NURSE
                     </th>
                   </tr>
 
                   <tr className="bg-[#F7F9FC] text-center font-semibold uppercase tracking-wide text-[#475569] dark:bg-gray-800 dark:text-gray-300">
-                    {[
-                      "Date",
-                      "Time",
-                      "Fullname",
-                      "Course / Yr / Bloc / Staff / Faculty",
-                      "Complaint",
-                      "Signature",
-                      "Medicine Given",
-                      "Qty",
-                      "Adviser Informed",
-                      "Guardian Informed",
-                      "Final Evaluation",
-                      "Time Out",
-                      "N.O.D.",
-                    ].map((heading) => (
-                      <th
-                        key={heading}
-                        className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700"
-                      >
-                        {heading}
-                      </th>
-                    ))}
+                    {renderSortableHeader("Date", "visitDate")}
+                    {renderSortableHeader("Time", "timeIn")}
+                    {renderSortableHeader("Fullname", "fullName", "text")}
+                    {renderSortableHeader("Course / Yr / Bloc / Staff / Faculty", "courseYearBlock", "text")}
+                    {renderSortableHeader("Complaint", "complaint", "text")}
+                    <th className={`border px-3 py-3 ${tableBorder}`}>Signature</th>
+                    {renderSortableHeader("Medicine Given", "medicineGiven", "select", medicineFilterOptions)}
+                    {renderSortableHeader("Qty", "quantity", "text")}
+                    {renderSortableHeader("Adviser Informed", "adviserInformed", "select", ["Yes", "No", "N/A"])}
+                    {renderSortableHeader("Guardian Informed", "guardianInformed", "select", ["Yes", "No", "N/A"])}
+                    {renderSortableHeader("Final Evaluation", "finalEvaluation", "text")}
+                    {renderSortableHeader("Time Out", "timeOut")}
+                    {renderSortableHeader("N.O.D.", "nod", "text")}
                   </tr>
                 </thead>
 
@@ -1041,50 +1300,56 @@ function VisitationLogContent() {
                       </td>
                     </tr>
                   ) : filteredRecords.length > 0 ? (
-                    filteredRecords.map((record) => (
+                    paginatedRecords.map((record) => (
                       <tr
                         key={record.id}
                         className="text-[#475569] transition hover:bg-[#F7F9FC] dark:text-gray-300 dark:hover:bg-gray-800"
                       >
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
                           {record.visitDate?.slice(0, 10) || ""}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
                           {record.timeIn}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 font-medium text-[#0F172A] dark:border-gray-700 dark:text-gray-100">
+                        <td className={`border px-3 py-3 font-medium text-[#0F172A] dark:text-gray-100 ${tableBorder}`}>
                           {getPatientName(record.patient) ||
                             record.visitorName ||
                             "Unknown visitor"}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
                           {record.courseYearBlock || ""}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
                           {record.complaint || ""}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
-                          {record.signature || ""}
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
+                          {record.signature?.trim() ? (
+                            record.signature
+                          ) : (
+                            <div className="mx-auto w-full max-w-[120px] border-b border-[#475569] dark:border-gray-400" />
+                          )}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
                           {record.medicineGiven || ""}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
                           {record.quantity || ""}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 text-center dark:border-gray-700">
-                          {record.adviserInformed}
+                        <td className={`border px-3 py-3 text-center ${tableBorder}`}>
+                          {record.adviserInformed === "Yes"
+                            ? record.adviserName?.trim() || "Yes"
+                            : record.adviserInformed}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 text-center dark:border-gray-700">
+                        <td className={`border px-3 py-3 text-center ${tableBorder}`}>
                           {record.guardianInformed}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
                           {record.finalEvaluation || ""}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
                           {record.timeOut || ""}
                         </td>
-                        <td className="border border-[#E1E7EF] px-3 py-3 dark:border-gray-700">
+                        <td className={`border px-3 py-3 ${tableBorder}`}>
                           {record.nod || ""}
                         </td>
                       </tr>
@@ -1097,16 +1362,26 @@ function VisitationLogContent() {
                         </div>
 
                         <h3 className="mt-4 font-semibold text-[#0F2F8F] dark:text-gray-100">
-                          {searchTerm
+                          {hasActiveCriteria
                             ? "No matching records found"
                             : "No visitation records yet"}
                         </h3>
 
                         <p className="mt-1 text-sm text-[#64748B] dark:text-gray-400">
-                          {searchTerm
-                            ? "Try searching with a different keyword."
+                          {hasActiveCriteria
+                            ? "Try changing your search or filters."
                             : "Add a visitation record to get started."}
                         </p>
+
+                        {hasActiveCriteria && (
+                          <button
+                            type="button"
+                            onClick={clearAllFilters}
+                            className="mt-3 text-sm font-semibold text-[#1E4FD8] hover:text-[#1741B5] dark:text-blue-400"
+                          >
+                            Clear search and filters
+                          </button>
+                        )}
                       </td>
                     </tr>
                   )}
@@ -1114,12 +1389,58 @@ function VisitationLogContent() {
               </table>
             </div>
 
-            <div className="border-t border-[#E1E7EF] px-4 py-3 text-xs text-[#64748B] dark:border-gray-700 dark:text-gray-400">
-              {filteredRecords.length} visits · Scroll sideways to see all 13 columns.
+            {/* Pagination footer */}
+            <div className="flex flex-col gap-3 border-t border-[#CBD5E1] px-4 py-3 dark:border-gray-700 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-xs text-[#64748B] dark:text-gray-400">
+                <p>
+                  Showing {firstRecord}–{lastRecord} of{" "}
+                  {filteredRecords.length} visits
+                </p>
+                <p className="mt-1">
+                  {RECORDS_PER_PAGE} records per page · Scroll sideways to see all 13 columns.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 sm:justify-end">
+                <span className="whitespace-nowrap text-xs font-medium text-[#64748B] dark:text-gray-400">
+                  Page {totalPages === 0 ? 0 : currentPage} of {totalPages}
+                </span>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((previous) =>
+                        Math.max(previous - 1, 1)
+                      )
+                    }
+                    disabled={currentPage === 1 || totalPages === 0}
+                    className="rounded-lg border border-[#CBD5E1] px-3 py-2 text-xs font-semibold text-[#475569] transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                  >
+                    Previous
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((previous) =>
+                        Math.min(previous + 1, totalPages)
+                      )
+                    }
+                    disabled={
+                      currentPage >= totalPages || totalPages === 0
+                    }
+                    className="rounded-lg border border-[#CBD5E1] px-3 py-2 text-xs font-semibold text-[#475569] transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
             </div>
           </section>
         </div>
       </main>
+
 
       {/* Add Visitation Record Modal */}
       {isModalOpen && (
@@ -1161,7 +1482,7 @@ function VisitationLogContent() {
                 </h3>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <FormField label="Visitor Type" required>
+                  <FormField label="Patient Type" required>
                     <select
                       value={visitorType}
                       onChange={(e) => {
@@ -1179,52 +1500,23 @@ function VisitationLogContent() {
                       }}
                       className={fieldClass}
                     >
-                      <option value="registered">
-                        Registered Patient
-                      </option>
-                      <option value="unregistered">
-                        Unregistered Visitor
-                      </option>
+                      <option value="registered">Student</option>
+                      <option value="unregistered">Others</option>
                     </select>
                   </FormField>
 
-                  {visitorType === "registered" ? (
-                    <FormField label="Patient" required>
-                      <select
-                        required
-                        value={form.patientId}
-                        onChange={(e) =>
-                          handlePatientChange(e.target.value)
-                        }
-                        className={fieldClass}
-                      >
-                        <option value="">
-                          Select a registered patient
-                        </option>
-                        {patients.map((patient) => (
-                          <option
-                            key={patient.id}
-                            value={patient.id}
-                          >
-                            {getPatientName(patient)} ({patient.studentId})
-                          </option>
-                        ))}
-                      </select>
-                    </FormField>
-                  ) : (
-                    <FormField label="Visitor Name" required>
-                      <input
-                        type="text"
-                        required
-                        value={form.visitorName}
-                        onChange={(e) =>
-                          handleChange("visitorName", e.target.value)
-                        }
-                        placeholder="Enter visitor's full name"
-                        className={fieldClass}
-                      />
-                    </FormField>
-                  )}
+                  <FormField label="Name" required>
+                    <input
+                      type="text"
+                      required
+                      value={form.visitorName}
+                      onChange={(e) =>
+                        handleChange("visitorName", e.target.value)
+                      }
+                      placeholder="Enter full name"
+                      className={fieldClass}
+                    />
+                  </FormField>
 
                   <FormField label="Date" required>
                     <input
@@ -1274,17 +1566,7 @@ function VisitationLogContent() {
                     />
                   </FormField>
 
-                  <FormField label="Signature">
-                    <input
-                      type="text"
-                      value={form.signature}
-                      onChange={(e) =>
-                        handleChange("signature", e.target.value)
-                      }
-                      placeholder="Signature / acknowledgment"
-                      className={fieldClass}
-                    />
-                  </FormField>
+
                 </div>
               </div>
 
@@ -1332,9 +1614,16 @@ function VisitationLogContent() {
                   <FormField label="Adviser Informed">
                     <select
                       value={form.adviserInformed}
-                      onChange={(e) =>
-                        handleChange("adviserInformed", e.target.value)
-                      }
+                      onChange={(e) => {
+                        const value = e.target.value;
+
+                        setForm((previous) => ({
+                          ...previous,
+                          adviserInformed: value,
+                          adviserName:
+                            value === "Yes" ? previous.adviserName : "",
+                        }));
+                      }}
                       className={fieldClass}
                     >
                       <option value="No">No</option>
@@ -1342,6 +1631,21 @@ function VisitationLogContent() {
                       <option value="N/A">N/A</option>
                     </select>
                   </FormField>
+
+                  {form.adviserInformed === "Yes" && (
+                    <FormField label="Adviser's Name" required>
+                      <input
+                        type="text"
+                        required
+                        value={form.adviserName}
+                        onChange={(e) =>
+                          handleChange("adviserName", e.target.value)
+                        }
+                        placeholder="Enter adviser's full name"
+                        className={fieldClass}
+                      />
+                    </FormField>
+                  )}
 
                   <FormField label="Guardian Informed">
                     <select
@@ -1413,7 +1717,7 @@ function VisitationLogContent() {
                   }
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#1741B5] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <Plus size={16} />
+
                   {isSaving ? "Saving..." : "Save Record"}
                 </button>
               </div>
@@ -1421,6 +1725,7 @@ function VisitationLogContent() {
           </div>
         </div>
       )}
+
 
       {/* Visitation OCR Modal */}
       {showOcrModal && (

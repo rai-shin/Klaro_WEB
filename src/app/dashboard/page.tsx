@@ -2,9 +2,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { authClient } from "@/lib/auth-client";
 
 import AppLayout from "@/components/AppLayout";
+import LoadingScreen from "@/components/LoadingScreen";
 
 type DashboardData = {
   summary: {
@@ -51,6 +53,28 @@ type DashboardData = {
     medicine: string;
     source: string;
   }[];
+};
+
+type SearchPatient = {
+  id: number;
+  studentId: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+};
+
+type SearchFolder = {
+  id: number;
+  name: string;
+  _count?: {
+    documents: number;
+  };
+};
+
+type SearchMedicine = {
+  id: number;
+  name: string;
+  availableStock: number;
 };
 
 const quickActions = [
@@ -100,6 +124,51 @@ export default function DashboardPage() {
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Logged-in staff profile
+const { data: session } = authClient.useSession();
+
+const staffName = session?.user?.name || "Staff";
+
+const staffRole = session?.user?.role
+  ? session.user.role.charAt(0).toUpperCase() +
+    session.user.role.slice(1).toLowerCase()
+  : "Staff";
+
+// Notification panel
+const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+
+// Global search
+const [searchQuery, setSearchQuery] = useState("");
+const [searchPatients, setSearchPatients] = useState<SearchPatient[]>([]);
+const [searchFolders, setSearchFolders] = useState<SearchFolder[]>([]);
+const [searchMedicines, setSearchMedicines] = useState<SearchMedicine[]>([]);
+const [isSearching, setIsSearching] = useState(false);
+const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+const searchContainerRef = useRef<HTMLDivElement>(null);
+const notificationContainerRef = useRef<HTMLDivElement>(null);
+
+// Close search and notification panels when clicking outside
+useEffect(() => {
+  function handleClickOutside(event: MouseEvent) {
+    const target = event.target as Node;
+
+    if (!searchContainerRef.current?.contains(target)) {
+      setIsSearchOpen(false);
+    }
+
+    if (!notificationContainerRef.current?.contains(target)) {
+      setIsNotificationOpen(false);
+    }
+  }
+
+  document.addEventListener("mousedown", handleClickOutside);
+
+  return () => {
+    document.removeEventListener("mousedown", handleClickOutside);
+  };
+}, []);
 
   useEffect(() => {
     const now = new Date();
@@ -156,6 +225,82 @@ export default function DashboardPage() {
       isMounted = false;
     };
   }, []);
+
+
+  // Global search: patients, clinic folders, and medicines
+  useEffect(() => {
+    const query = searchQuery.trim();
+
+    if (query.length < 2) {
+      setSearchPatients([]);
+      setSearchFolders([]);
+      setSearchMedicines([]);
+      setIsSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timeoutId = setTimeout(async () => {
+      try {
+        setIsSearching(true);
+
+        const [patientsResponse, foldersResponse, medicinesResponse] =
+          await Promise.all([
+            fetch(
+              `/api/patients?search=${encodeURIComponent(query)}`,
+              { signal: controller.signal }
+            ),
+            fetch(
+              `/api/clinic-folders?search=${encodeURIComponent(query)}`,
+              { signal: controller.signal }
+            ),
+            fetch(
+              `/api/medicines?search=${encodeURIComponent(query)}`,
+              { signal: controller.signal }
+            ),
+          ]);
+
+        if (
+          !patientsResponse.ok ||
+          !foldersResponse.ok ||
+          !medicinesResponse.ok
+        ) {
+          throw new Error("Search request failed.");
+        }
+
+        const [patients, foldersResult, medicines] = await Promise.all([
+          patientsResponse.json(),
+          foldersResponse.json(),
+          medicinesResponse.json(),
+        ]);
+
+        setSearchPatients(patients);
+        setSearchFolders(foldersResult.folders ?? []);
+        setSearchMedicines(medicines);
+      } catch (err) {
+        if (err instanceof Error && err.name !== "AbortError") {
+          console.error("Dashboard search failed:", err);
+          setSearchPatients([]);
+          setSearchFolders([]);
+          setSearchMedicines([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsSearching(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [searchQuery]);
+
+  if (isLoading) {
+    return <LoadingScreen />;
+  }
 
   const summaryCards = dashboardData
     ? [
@@ -231,10 +376,13 @@ export default function DashboardPage() {
         <div className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
 
           {/* Dashboard Header */}
-          <header className="flex flex-wrap items-center gap-4">
-            <div className="relative min-w-0 flex-1">
+          <header className="flex flex-wrap items-center justify-end gap-3">
+            <div
+              ref={searchContainerRef}
+              className="relative w-full min-w-0 sm:w-[240px] sm:flex-none"
+            >
               <svg
-                className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#64748B]"
+                className="pointer-events-none absolute left-3 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-[#64748B]"
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
@@ -249,53 +397,232 @@ export default function DashboardPage() {
               <input
                 type="search"
                 placeholder="Search patients, folders, medicine..."
-                className="h-11 w-full max-w-[520px] rounded-lg border border-[#D3DBE6] bg-white pl-11 pr-4 text-sm text-[#0F172A] outline-none placeholder:text-[#64748B] focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                value={searchQuery}
+                onChange={(event) => {
+                  setSearchQuery(event.target.value);
+                  setIsSearchOpen(true);
+                }}
+                onFocus={() => setIsSearchOpen(true)}
+                className="h-10 w-full rounded-lg border border-[#D3DBE6] bg-white pl-9 pr-3 text-sm text-[#0F172A] outline-none placeholder:text-[#64748B] focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
               />
+              {isSearchOpen && searchQuery.trim().length >= 2 && (
+                <div className="absolute left-0 top-full z-50 mt-2 max-h-[420px] w-full min-w-[300px] overflow-y-auto rounded-xl border border-[#D3DBE6] bg-white py-2 shadow-lg dark:border-gray-700 dark:bg-gray-800 sm:w-[360px]">
+                  {isSearching ? (
+                    <p className="px-4 py-5 text-center text-sm text-[#64748B] dark:text-gray-400">
+                      Searching...
+                    </p>
+                  ) : (
+                    <>
+                      {/* Patients */}
+                      {searchPatients.length > 0 && (
+                        <div className="py-1">
+                          <p className="px-4 py-2 text-xs font-bold uppercase tracking-wide text-[#64748B] dark:text-gray-400">
+                            Patients
+                          </p>
+
+                          {searchPatients.map((patient) => {
+                            const fullName = [
+                              patient.firstName,
+                              patient.middleName,
+                              patient.lastName,
+                            ]
+                              .filter(Boolean)
+                              .join(" ");
+
+                            return (
+                              <Link
+                                key={patient.id}
+                                href={`/patients/${patient.id}`}
+                                onClick={() => setIsSearchOpen(false)}
+                                className="block px-4 py-2.5 transition hover:bg-[#F1F5F9] dark:hover:bg-gray-700"
+                              >
+                                <p className="text-sm font-semibold text-[#0F172A] dark:text-gray-100">
+                                  {fullName}
+                                </p>
+                                <p className="mt-0.5 text-xs text-[#64748B] dark:text-gray-400">
+                                  Student ID: {patient.studentId}
+                                </p>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Clinic Folders */}
+                      {searchFolders.length > 0 && (
+                        <div className="border-t border-[#EDF1F6] py-1 dark:border-gray-700">
+                          <p className="px-4 py-2 text-xs font-bold uppercase tracking-wide text-[#64748B] dark:text-gray-400">
+                            Clinic Folders
+                          </p>
+
+                          {searchFolders.map((folder) => (
+                            <Link
+                              key={folder.id}
+                              href="/clinic-folder"
+                              onClick={() => setIsSearchOpen(false)}
+                              className="block px-4 py-2.5 transition hover:bg-[#F1F5F9] dark:hover:bg-gray-700"
+                            >
+                              <p className="text-sm font-semibold text-[#0F172A] dark:text-gray-100">
+                                {folder.name}
+                              </p>
+                              <p className="mt-0.5 text-xs text-[#64748B] dark:text-gray-400">
+                                {folder._count?.documents ?? 0} documents
+                              </p>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Medicines */}
+                      {searchMedicines.length > 0 && (
+                        <div className="border-t border-[#EDF1F6] py-1 dark:border-gray-700">
+                          <p className="px-4 py-2 text-xs font-bold uppercase tracking-wide text-[#64748B] dark:text-gray-400">
+                            Medicines
+                          </p>
+
+                          {searchMedicines.map((medicine) => (
+                            <Link
+                              key={medicine.id}
+                              href="/medicine-log"
+                              onClick={() => setIsSearchOpen(false)}
+                              className="block px-4 py-2.5 transition hover:bg-[#F1F5F9] dark:hover:bg-gray-700"
+                            >
+                              <p className="text-sm font-semibold text-[#0F172A] dark:text-gray-100">
+                                {medicine.name}
+                              </p>
+                              <p className="mt-0.5 text-xs text-[#64748B] dark:text-gray-400">
+                                Available stock: {medicine.availableStock}
+                              </p>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* No Results */}
+                      {!searchPatients.length &&
+                        !searchFolders.length &&
+                        !searchMedicines.length && (
+                          <p className="px-4 py-5 text-center text-sm text-[#64748B] dark:text-gray-400">
+                            No results found for "{searchQuery.trim()}".
+                          </p>
+                        )}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="ml-auto flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3">
               {/* Notification Bell */}
-              <button
-                type="button"
-                aria-label="Notifications"
-                className="relative flex h-11 w-11 items-center justify-center rounded-lg border border-[#D3DBE6] bg-white text-[#334155] transition hover:bg-[#F7F9FC] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+              <div
+                ref={notificationContainerRef}
+                className="relative"
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={1.8}
-                  aria-hidden="true"
+                <button
+                  type="button"
+                  aria-label="Notifications"
+                  aria-expanded={isNotificationOpen}
+                  onClick={() => setIsNotificationOpen((previous) => !previous)}
+                  className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-[#D3DBE6] bg-white text-[#334155] transition hover:bg-[#F7F9FC] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M10 21h4"
-                  />
-                </svg>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-5 w-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M10 21h4"
+                    />
+                  </svg>
 
-                {/*<span className="absolute right-[9px] top-[8px] h-[9px] w-[9px] rounded-full border-2 border-white bg-[#D92D20]" />*/}
-              </button>
+                  {(dashboardData?.medicineAlerts.length ?? 0) > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B42318] px-1 text-[10px] font-bold text-white">
+                      {dashboardData!.medicineAlerts.length > 99
+                        ? "99+"
+                        : dashboardData!.medicineAlerts.length}
+                    </span>
+                  )}
+                </button>
+
+                {/* Notification Panel */}
+                {isNotificationOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[#D3DBE6] bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                    <div className="flex items-center justify-between border-b border-[#EDF1F6] px-4 py-3 dark:border-gray-700">
+                      <div>
+                        <h3 className="text-sm font-bold text-[#0F172A] dark:text-gray-100">
+                          Notifications
+                        </h3>
+                        <p className="mt-0.5 text-xs text-[#64748B] dark:text-gray-400">
+                          Medicine alerts
+                        </p>
+                      </div>
+
+                      <span className="rounded-full bg-[#FEF2F2] px-2.5 py-1 text-xs font-bold text-[#B42318] dark:bg-red-950 dark:text-red-300">
+                        {(dashboardData?.medicineAlerts.length ?? 0)} alerts
+                      </span>
+                    </div>
+
+                    <div className="max-h-[320px] overflow-y-auto">
+                      {(dashboardData?.medicineAlerts ?? []).length > 0 ? (
+                        (dashboardData?.medicineAlerts ?? []).map((alert, index) => (
+                          <Link
+                            key={`${alert.medicine}-${index}`}
+                            href="/medicine-log"
+                            onClick={() => setIsNotificationOpen(false)}
+                            className="block border-b border-[#EDF1F6] px-4 py-3 transition hover:bg-[#F7F9FC] dark:border-gray-700 dark:hover:bg-gray-700"
+                          >
+                            <p className="text-sm font-semibold text-[#0F172A] dark:text-gray-100">
+                              {alert.medicine}
+                            </p>
+                            <p className="mt-1 text-xs text-[#64748B] dark:text-gray-400">
+                              {alert.description}
+                            </p>
+                            <span className="mt-2 inline-block rounded-full bg-[#FEF2F2] px-2 py-1 text-[10px] font-bold text-[#B42318] dark:bg-red-950 dark:text-red-300">
+                              {alert.type}
+                            </span>
+                          </Link>
+                        ))
+                      ) : (
+                        <p className="px-4 py-8 text-center text-sm text-[#64748B] dark:text-gray-400">
+                          No medicine alerts at the moment.
+                        </p>
+                      )}
+                    </div>
+
+                    <Link
+                      href="/medicine-log"
+                      onClick={() => setIsNotificationOpen(false)}
+                      className="block border-t border-[#EDF1F6] px-4 py-3 text-center text-sm font-semibold text-[#1E4FD8] transition hover:bg-[#F7F9FC] dark:border-gray-700 dark:hover:bg-gray-700"
+                    >
+                      View medicine log
+                    </Link>
+                  </div>
+                )}
+              </div>
 
               {/* Staff Profile */}
               <div className="flex items-center gap-2.5">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#DCE8F5] text-sm font-extrabold text-[#0F2F8F]">
-                  N
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#DCE8F5] text-sm font-extrabold text-[#0F2F8F]">
+                  {staffName.charAt(0).toUpperCase()}
                 </div>
 
                 <div className="hidden sm:block">
                   <p className="text-sm font-bold text-[#0F172A] dark:text-gray-100">
-                    Nurse
+                    {staffName}
                   </p>
                   <p className="text-xs text-[#64748B] dark:text-gray-400">
-                    Clinic Staff
+                    {staffRole}
                   </p>
                 </div>
               </div>
@@ -312,22 +639,20 @@ export default function DashboardPage() {
               }}
             />
 
-            <div className="relative flex flex-wrap items-end justify-between gap-4">
+            <div className="relative flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-extrabold tracking-tight text-[#0F2F8F] sm:text-[28px]">
-                  {greeting}, Nurse!
+                  {greeting}, {staffName}!
                 </h1>
 
                 <p className="mt-1 text-sm text-[#4A607D] sm:text-[15px]">
-                  {currentDate} · Here is the clinic at a glance.
+                  Here is the clinic at a glance.
                 </p>
               </div>
 
-              {dashboardData && dashboardData.medicineAlerts.length > 0 && (
-                <div className="flex items-center rounded-full border border-[#F3E3A0] bg-[#FEF3C7] px-4 py-2 text-xs font-semibold text-[#7A5200] sm:text-[13px]">
-                  {dashboardData.medicineAlerts.length} medicine alert(s) need attention
-                </div>
-              )}
+              <p className="text-sm font-medium text-[#4A607D] sm:text-[15px]">
+                {currentDate}
+              </p>
             </div>
           </section>
 
@@ -394,11 +719,32 @@ export default function DashboardPage() {
                   <Link
                     key={action.title}
                     href={action.href}
-                    className={`flex min-h-[92px] flex-col justify-center gap-1.5 rounded-xl border p-[18px] transition ${style}`}
+                    className={`group flex min-h-[104px] flex-col justify-between gap-3 rounded-xl border p-[18px] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8] focus-visible:ring-offset-2 active:translate-y-0 active:shadow-sm ${style}`}
                   >
-                    <span className="text-[15px] font-bold">
-                      {action.title}
-                    </span>
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="text-[15px] font-bold">
+                        {action.title}
+                      </span>
+
+                      <span
+                        aria-hidden="true"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black/5 transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-black/10 group-hover:dark:bg-white/15 dark:bg-white/10"
+                      >
+                        <svg
+                          viewBox="0 0 20 20"
+                          fill="none"
+                          className="h-4 w-4"
+                        >
+                          <path
+                            d="M5.5 14.5L14.5 5.5M6.5 5.5H14.5V13.5"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </span>
+                    </div>
 
                     <span className={`text-[13px] leading-relaxed ${descriptionStyle}`}>
                       {action.description}

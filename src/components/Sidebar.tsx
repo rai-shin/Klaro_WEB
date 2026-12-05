@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  LayoutDashboard,
   Users,
   FolderOpen,
   ClipboardList,
@@ -14,6 +15,9 @@ import {
   X,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import Image from "next/image";
+import sidepanelLogo from "../../clinova brand/Sidepanel_logo.png";
+import expandedLogo from "../../clinova brand/sidepanel.png";
 
 type SidebarProps = {
   isOpen?: boolean;
@@ -21,6 +25,11 @@ type SidebarProps = {
 };
 
 const menuItems = [
+  {
+    name: "Dashboard",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+  },
   {
     name: "Patient List",
     href: "/patients",
@@ -137,44 +146,46 @@ export default function Sidebar({
           lg:focus-within:w-64
         `}
       >
-        {/* LOGO / DASHBOARD LINK */}
-        <div className="flex h-20 shrink-0 items-center border-b border-[#E3EBF5] px-4 dark:border-gray-700 lg:justify-center lg:group-hover:justify-start lg:group-hover:px-6">
+        {/* LOGO / BRANDING */}
+        <div className="flex h-20 shrink-0 items-center px-4 lg:justify-center lg:group-hover:justify-start lg:group-hover:px-6">
           {/* COLLAPSED LOGO */}
-          <Link
-            href="/dashboard"
-            onClick={handleClose}
-            title="Go to Dashboard"
-            aria-label="Klaro Dashboard"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1E4FD8] text-2xl font-extrabold text-white shadow-md shadow-[#1E4FD8]/20 transition-all duration-200 hover:scale-105 hover:bg-[#1742BA] lg:group-hover:hidden"
+          <div
+            title="Clinova"
+            aria-label="Clinova"
+            className="flex h-11 w-11 shrink-0 items-center justify-center lg:group-hover:hidden"
           >
-            K
-          </Link>
+            <Image
+              src={sidepanelLogo}
+              alt="Clinova logo"
+              width={56}
+              height={56}
+              className="h-14 w-14 object-contain"
+              priority
+            />
+          </div>
 
           {/* EXPANDED LOGO */}
-          <Link
-            href="/dashboard"
-            onClick={handleClose}
-            title="Go to Dashboard"
-            className="hidden min-w-0 rounded-lg transition-opacity hover:opacity-80 lg:group-hover:block lg:group-focus-within:block"
-          >
-            <h1 className="text-2xl font-bold tracking-tight text-[#0F2F8F] dark:text-blue-400">
-              Klaro
-            </h1>
-            <p className="text-xs text-[#64748B] dark:text-gray-400">
-              School Clinic
-            </p>
-          </Link>
+          <div className="hidden w-full min-w-0 items-center justify-center lg:group-hover:flex lg:group-focus-within:flex">
+            <Image
+              src={expandedLogo}
+              alt="Clinova - OCR Clinic Management"
+              width={260}
+              height={260}
+              priority
+              className="h-16 w-auto max-w-[230px] object-contain"
+            />
+          </div>
 
           {/* MOBILE LOGO */}
           <div className="flex min-w-0 flex-1 items-center justify-between lg:hidden">
-            <Link href="/dashboard" onClick={handleClose}>
+            <div>
               <h1 className="text-2xl font-bold tracking-tight text-[#0F2F8F] dark:text-blue-400">
                 Klaro
               </h1>
               <p className="text-xs text-[#64748B] dark:text-gray-400">
                 School Clinic
               </p>
-            </Link>
+            </div>
 
             <button
               type="button"
