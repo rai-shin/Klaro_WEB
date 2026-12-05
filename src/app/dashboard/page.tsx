@@ -81,25 +81,25 @@ const quickActions = [
   {
     title: "Add Patient",
     description: "Register manually or import",
-    href: "/patients/add",
+    href: "/patients",
     style: "primary",
   },
   {
     title: "Scan ID",
     description: "Log a visit in seconds",
-    href: "/patients/manual",
+    href: "/visitation-log",
     style: "secondary",
   },
   {
     title: "Scan Logbook",
     description: "Camera + OCR for pages",
-    href: "/ocr",
+    href: "/visitation-log",
     style: "secondary",
   },
   {
     title: "Upload Health Record",
     description: "Run OCR and auto-fill",
-    href: "/ocr",
+    href: "/patients",
     style: "secondary",
   },
   {
@@ -612,7 +612,11 @@ useEffect(() => {
               </div>
 
               {/* Staff Profile */}
-              <div className="flex items-center gap-2.5">
+              <Link
+                href="/settings"
+                aria-label="Open settings"
+                className="flex items-center gap-2.5 rounded-lg p-1 transition hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8] dark:hover:bg-gray-700"
+              >
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#DCE8F5] text-sm font-extrabold text-[#0F2F8F]">
                   {staffName.charAt(0).toUpperCase()}
                 </div>
@@ -625,7 +629,7 @@ useEffect(() => {
                     {staffRole}
                   </p>
                 </div>
-              </div>
+              </Link>
             </div>
           </header>
 
