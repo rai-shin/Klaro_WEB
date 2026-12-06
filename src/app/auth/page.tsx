@@ -131,7 +131,7 @@ export default function AuthPage() {
         }
         
         const destination =
-          sessionData.user.role.toUpperCase() === "ADMIN"
+          sessionData.user.role?.toUpperCase() === "ADMIN"
             ? "/admin/users"
             : "/dashboard";
 
