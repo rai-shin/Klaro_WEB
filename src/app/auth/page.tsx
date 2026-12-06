@@ -129,8 +129,13 @@ export default function AuthPage() {
           );
           return;
         }
+        
+        const destination =
+          sessionData.user.role.toUpperCase() === "ADMIN"
+            ? "/admin/users"
+            : "/dashboard";
 
-        router.replace("/dashboard");
+        router.replace(destination);
         router.refresh();
         return;
       }
