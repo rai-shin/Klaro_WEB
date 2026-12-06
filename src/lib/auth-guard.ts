@@ -7,9 +7,26 @@ import { prisma } from "@/lib/prisma";
 export async function getCurrentSession() {
   const requestHeaders = await headers();
 
-  return auth.api.getSession({
+  const session = await auth.api.getSession({
     headers: requestHeaders,
   });
+
+  if (!session) {
+    return null;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      isActive: true,
+    },
+  });
+
+  if (!user?.isActive) {
+    return null;
+  }
+
+  return session;
 }
 
 export async function requireSession() {
@@ -27,7 +44,7 @@ export async function requireApiSession() {
 
   if (!session) {
     return Response.json(
-      { error: "Unauthorized. Please log in." },
+      { error: "Unauthorized. Please log in or wait for account approval." },
       { status: 401 }
     );
   }
@@ -61,7 +78,7 @@ export async function requireApiAdmin() {
 
   if (!session) {
     return Response.json(
-      { error: "Unauthorized. Please log in." },
+      { error: "Unauthorized. Please log in or wait for account approval." },
       { status: 401 }
     );
   }

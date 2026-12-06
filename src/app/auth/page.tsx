@@ -121,6 +121,15 @@ export default function AuthPage() {
           return;
         }
 
+        if (!sessionData.user.isActive) {
+          await authClient.signOut();
+
+          setNotice(
+            "Your account is awaiting administrator approval. You can sign in after your account has been approved."
+          );
+          return;
+        }
+
         router.replace("/dashboard");
         router.refresh();
         return;
@@ -150,7 +159,7 @@ export default function AuthPage() {
 
       setNoticeType("success");
       setNotice(
-        "Your account has been created successfully. You can now sign in to access Klaro."
+        "Your account has been created successfully. Please wait for an administrator to approve your account before signing in."
       );
     } catch (error) {
       console.error("Authentication error:", error);

@@ -27,6 +27,18 @@ export default function AuthCallbackPage() {
 
         const user = data.user;
 
+        if (!user.isActive) {
+          await authClient.signOut();
+
+          if (!cancelled) {
+            setMessage(
+              "Your account is awaiting administrator approval. You can sign in after your account has been approved."
+            );
+          }
+
+          return;
+        }
+
         const destination =
           user.role === "ADMIN"
             ? "/admin/users"
