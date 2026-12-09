@@ -2,8 +2,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiSession } from "@/lib/auth-guard";
+import { MEDICINE_DICTIONARY } from "@/lib/medicine-dictionary";
 
 type ReportPeriod = "today" | "week" | "month";
+
+const OTHER_PATIENT_TYPES = [
+  { value: "VISITOR", label: "Visitor" },
+  { value: "STAFF", label: "Staff" },
+  { value: "FACULTY", label: "Faculty" },
+] as const;
 
 function getDateRange(period: ReportPeriod) {
   const now = new Date();
@@ -50,15 +57,18 @@ export async function GET(request: NextRequest) {
 
     const [
       activePatients,
+      otherPatients,
       archivedPatients,
       newPatients,
       patientsByProgram,
       patientsByYearLevel,
       patientsByGender,
+      patientsByType,
       patientsWithDocuments,
       totalVisits,
       visitsByComplaint,
       visitsByDate,
+      visitRecords,
       medicines,
       dispensedTransactions,
       lowStockBatches,
@@ -72,6 +82,13 @@ export async function GET(request: NextRequest) {
       // PATIENTS
       prisma.patient.count({
         where: { isArchived: false },
+      }),
+
+      prisma.patient.count({
+        where: {
+          isArchived: false,
+          patientType: "Others",
+        },
       }),
 
       prisma.patient.count({
@@ -106,6 +123,19 @@ export async function GET(request: NextRequest) {
         orderBy: { sex: "asc" },
       }),
 
+      // BREAKDOWN OF NON-STUDENT PATIENTS BY CATEGORY
+      prisma.patient.groupBy({
+        by: ["otherPatientType"],
+        where: {
+          isArchived: false,
+          patientType: "Others",
+          otherPatientType: {
+            not: null,
+          },
+        },
+        _count: { id: true },
+      }),
+
       prisma.patient.count({
         where: {
           isArchived: false,
@@ -135,6 +165,19 @@ export async function GET(request: NextRequest) {
         where: { visitDate: dateFilter },
         _count: { id: true },
         orderBy: { visitDate: "asc" },
+      }),
+
+      // VISIT DATA FOR ANALYTICS
+      // Patient type is read from the visitation record itself,
+      // not from the patient's current profile.
+      prisma.visitationLog.findMany({
+        where: {
+          visitDate: dateFilter,
+        },
+        orderBy: [
+          { visitDate: "desc" },
+          { timeIn: "desc" },
+        ],
       }),
 
       // MEDICINE
@@ -245,8 +288,96 @@ export async function GET(request: NextRequest) {
       Math.ceil((end.getTime() - start.getTime()) / 86400000)
     );
 
+    const informedYes = (value: string | null | undefined) =>
+      value?.trim().toLowerCase() === "yes";
+
+    const adviserInformedCount = visitRecords.filter((visit) =>
+      informedYes(visit.adviserInformed)
+    ).length;
+
+    const guardianInformedCount = visitRecords.filter((visit) =>
+      informedYes(visit.guardianInformed)
+    ).length;
+
+    const visitPercentage = (count: number) =>
+      visitRecords.length > 0
+        ? Number(
+            ((count / visitRecords.length) * 100).toFixed(2)
+          )
+        : 0;
+
+    // MEDICINES GIVEN DURING VISITS
+    const medicinesGiven = visitRecords.reduce<
+      { medicine: string; quantity: number; visits: number }[]
+    >((result, visit) => {
+      const medicine = visit.medicineGiven?.trim();
+
+      if (!medicine) return result;
+
+      // Quantity is stored as String in the Prisma schema.
+      const quantity = Number.parseFloat(visit.quantity || "") || 0;
+
+      const existing = result.find(
+        (item) =>
+          item.medicine.toLowerCase() === medicine.toLowerCase()
+      );
+
+      if (existing) {
+        existing.quantity += quantity;
+        existing.visits += 1;
+      } else {
+        result.push({
+          medicine,
+          quantity,
+          visits: 1,
+        });
+      }
+
+      return result;
+    }, []).sort((a, b) => b.quantity - a.quantity);
+
+    // VISITS BY PATIENT TYPE
+    // Use the patient-type snapshot saved with each visitation record.
+    const studentVisitCount = visitRecords.filter(
+      (visit) => visit.patientType === "Student"
+    ).length;
+
+    const othersByType = OTHER_PATIENT_TYPES.map((type) => ({
+      patientType: type.label,
+      count: visitRecords.filter(
+        (visit) =>
+          visit.patientType === "Others" &&
+          visit.otherPatientType === type.value
+      ).length,
+    }));
+
+    // Count all Others visits, including records without a subtype.
+    const totalOthersVisits = visitRecords.filter(
+      (visit) => visit.patientType === "Others"
+    ).length;
+
     // MEDICINE REPORT
-    const totalMedicines = medicines.length;
+    // Total medicine types are based on the dictionary, not database records.
+    const totalMedicines = MEDICINE_DICTIONARY.length;
+
+    // Normalize database medicine names for matching.
+    const medicinesWithStockSet = new Set(
+      medicines
+        .filter((medicine) =>
+          medicine.batches.some((batch) => batch.remaining > 0)
+        )
+        .map((medicine) => medicine.name.trim().toLowerCase())
+    );
+
+    // Count only dictionary medicines that have available stock.
+    const medicinesWithStock = MEDICINE_DICTIONARY.filter(
+      (medicineName) =>
+        medicinesWithStockSet.has(medicineName.trim().toLowerCase())
+    ).length;
+
+    // Remaining dictionary medicines without available stock.
+    const medicinesWithoutStock =
+      totalMedicines - medicinesWithStock;
 
     const totalRemainingStock = medicines.reduce(
       (sum, medicine) =>
@@ -304,6 +435,7 @@ export async function GET(request: NextRequest) {
 
       patients: {
         total: totalActivePatients,
+        others: otherPatients,
         archived: archivedPatients,
         newlyRegistered: newPatients,
         withDocuments: totalPatientsWithRecords,
@@ -363,25 +495,62 @@ export async function GET(request: NextRequest) {
           gender: item.sex || "Unspecified",
           count: item._count.id,
         })),
+
+        byType: OTHER_PATIENT_TYPES.map((type) => {
+          const matchingType = patientsByType.find(
+            (item) => item.otherPatientType === type.value
+          );
+
+          return {
+            patientType: type.label,
+            count: matchingType?._count.id ?? 0,
+          };
+        }),
       },
 
       visits: {
         total: totalVisits,
+
         dailyAverage: Number(
           (totalVisits / totalDays).toFixed(2)
         ),
+
         byComplaint: visitsByComplaint.map((item) => ({
           complaint: item.complaint || "Unspecified",
           count: item._count.id,
         })),
+
         byDate: visitsByDate.map((item) => ({
           date: item.visitDate,
           count: item._count.id,
         })),
+
+        medicinesGiven,
+
+        informed: {
+          adviser: {
+            count: adviserInformedCount,
+            percentage: visitPercentage(adviserInformedCount),
+          },
+          guardian: {
+            count: guardianInformedCount,
+            percentage: visitPercentage(guardianInformedCount),
+          },
+        },
+
+        byPatientType: {
+          student: studentVisitCount,
+          others: {
+            total: totalOthersVisits,
+            breakdown: othersByType,
+          },
+        },
       },
 
       medicine: {
         totalMedicines,
+        medicinesWithStock,
+        medicinesWithoutStock,
         totalRemainingStock,
         totalDispensed,
         lowStockBatches: lowStockBatches.length,

@@ -17,7 +17,6 @@ import {
   Clock,
   ScanText,
   CheckCircle2,
-  FileText,
   FileSpreadsheet,
   FileDown,
   Loader2,
@@ -38,22 +37,27 @@ type ReportData = {
   };
   patients: {
     total: number;
+    others: number;
     archived: number;
     newlyRegistered: number;
     withDocuments: number;
     withoutDocuments: number;
     byProgram: {
-    program: string;
-    count: number;
-  }[];
-  byYearLevel: {
-    yearLevel: string;
-    count: number;
-  }[];
-  byGender: {
-    gender: string;
-    count: number;
-  }[];
+      program: string;
+      count: number;
+    }[];
+    byYearLevel: {
+      yearLevel: string;
+      count: number;
+    }[];
+    byGender: {
+      gender: string;
+      count: number;
+    }[];
+    byType: {
+      patientType: string;
+      count: number;
+    }[];
   };
   visits: {
     total: number;
@@ -66,9 +70,36 @@ type ReportData = {
       date: string;
       count: number;
     }[];
+    medicinesGiven: {
+      medicine: string;
+      quantity: number;
+      visits: number;
+    }[];
+    informed: {
+      adviser: {
+        count: number;
+        percentage: number;
+      };
+      guardian: {
+        count: number;
+        percentage: number;
+      };
+    };
+    byPatientType: {
+      student: number;
+      others: {
+        total: number;
+        breakdown: {
+          patientType: string;
+          count: number;
+        }[];
+      };
+    };
   };
   medicine: {
     totalMedicines: number;
+    medicinesWithStock: number;
+    medicinesWithoutStock: number;
     totalRemainingStock: number;
     totalDispensed: number;
     lowStockBatches: number;
@@ -163,20 +194,34 @@ function ReportPanel({
   title,
   subtitle,
   children,
+  compact = false,
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <section className="min-w-0 rounded-xl border border-[#E3EBF5] bg-white p-5 shadow-[0_2px_8px_rgba(15,47,143,0.04)] sm:p-[22px]">
-      <div className="mb-5">
-        <h2 className="text-[17px] font-bold text-[#0F172A]">
+    <section
+      className={`min-w-0 rounded-xl border border-[#E3EBF5] bg-white shadow-[0_2px_8px_rgba(15,47,143,0.04)] ${
+        compact ? "p-4" : "p-5 sm:p-[22px]"
+      }`}
+    >
+      <div className={compact ? "mb-3" : "mb-5"}>
+        <h2
+          className={`font-bold text-[#0F172A] ${
+            compact ? "text-[15px]" : "text-[17px]"
+          }`}
+        >
           {title}
         </h2>
 
         {subtitle && (
-          <p className="mt-1 text-[13px] text-[#64748B]">
+          <p
+            className={`mt-1 text-[#64748B] ${
+              compact ? "text-[12px]" : "text-[13px]"
+            }`}
+          >
             {subtitle}
           </p>
         )}
@@ -377,6 +422,7 @@ export default function ReportsPage() {
       return [
         ["Metric", "Value"],
         ["Total Registered Patients", data.patients.total],
+        ["Other Patients", data.patients.others],
         ["Archived patients", data.patients.archived],
         ["Newly registered", data.patients.newlyRegistered],
         ["With active documents", data.patients.withDocuments],
@@ -399,24 +445,54 @@ export default function ReportsPage() {
           item.gender,
           item.count,
         ]),
+        [],
+        ["Other Patient Type", "Patients"],
+        ...data.patients.byType.map((item) => [
+          item.patientType,
+          item.count,
+        ]),
       ];
     }
 
     if (activeTab === "visits") {
       return [
-        ["Metric", "Value"],
+        ["VISITS SUMMARY", ""],
         ["Total visits", data.visits.total],
         ["Daily average", data.visits.dailyAverage],
         [],
+        ["VISITS BY COMPLAINT", ""],
         ["Complaint", "Visits"],
         ...data.visits.byComplaint.map((item) => [
           item.complaint,
           item.count,
         ]),
         [],
-        ["Date", "Visits"],
-        ...data.visits.byDate.map((item) => [
-          formatDate(item.date),
+        ["MEDICINE GIVEN", ""],
+        ["Medicine", "Total quantity", "Number of visits"],
+        ...data.visits.medicinesGiven.map((item) => [
+          item.medicine,
+          item.quantity,
+          item.visits,
+        ]),
+        [],
+        ["INFORMED TEACHERS / ADVISERS AND GUARDIANS", ""],
+        [
+          "Adviser informed",
+          `${data.visits.informed.adviser.count} visits`,
+          `${data.visits.informed.adviser.percentage}%`,
+        ],
+        [
+          "Guardian informed",
+          `${data.visits.informed.guardian.count} visits`,
+          `${data.visits.informed.guardian.percentage}%`,
+        ],
+        [],
+        ["VISITS BY PATIENT TYPE", ""],
+        ["Patient Type", "Visits"],
+        ["Student", data.visits.byPatientType.student],
+        ["Others", data.visits.byPatientType.others.total],
+        ...data.visits.byPatientType.others.breakdown.map((item) => [
+          `  ${item.patientType}`,
           item.count,
         ]),
       ];
@@ -425,8 +501,10 @@ export default function ReportsPage() {
     if (activeTab === "medicine") {
       return [
         ["Metric", "Value"],
-        ["Total medicines", data.medicine.totalMedicines],
-        ["Units dispensed", data.medicine.totalDispensed],
+        ["Total registered medicines", data.medicine.totalMedicines],
+        ["Medicines with stock", data.medicine.medicinesWithStock],
+        ["Medicines without stock", data.medicine.medicinesWithoutStock],
+        ["Medicine dispensed", data.medicine.totalDispensed],
         ["Remaining stock", data.medicine.totalRemainingStock],
         ["Low-stock batches", data.medicine.lowStockBatches],
         ["Expiring batches", data.medicine.expiringBatches],
@@ -506,7 +584,23 @@ export default function ReportsPage() {
         ...exportRows,
       ]);
 
-      worksheet["!cols"] = [{ wch: 34 }, { wch: 24 }];
+      worksheet["!cols"] = [
+        { wch: 30 },
+        { wch: 22 },
+        { wch: 20 },
+        { wch: 20 },
+        { wch: 20 },
+        { wch: 24 },
+        { wch: 24 },
+        { wch: 14 },
+        { wch: 14 },
+        { wch: 14 },
+        { wch: 18 },
+        { wch: 22 },
+        { wch: 18 },
+        { wch: 22 },
+        { wch: 24 },
+      ];
 
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, reportTitle);
@@ -553,24 +647,124 @@ export default function ReportsPage() {
         37
       );
 
-      const body = exportRows
-        .filter((row) => row.length === 2)
-        .map((row) => [String(row[0]), String(row[1])]);
+      if (activeTab === "visits") {
+        const addSection = (
+          title: string,
+          head: string[],
+          body: (string | number)[][],
+          startY: number
+        ) => {
+          pdf.setFontSize(11);
+          pdf.setTextColor(15, 47, 143);
+          pdf.text(title, 14, startY);
 
-      autoTable(pdf, {
-        startY: 44,
-        head: [["Report details", "Value"]],
-        body,
-        theme: "grid",
-        headStyles: {
-          fillColor: [30, 79, 216],
-        },
-        styles: {
-          fontSize: 9,
-          cellPadding: 3,
-        },
-        margin: { left: 14, right: 14 },
-      });
+          autoTable(pdf, {
+            startY: startY + 3,
+            head: [head],
+            body: body.map((row) => row.map(String)),
+            theme: "grid",
+            headStyles: {
+              fillColor: [30, 79, 216],
+            },
+            styles: {
+              fontSize: 7,
+              cellPadding: 2,
+              overflow: "linebreak",
+            },
+            margin: { left: 14, right: 14 },
+          });
+
+          return (
+            (pdf as jsPDF & {
+              lastAutoTable?: { finalY: number };
+            }).lastAutoTable?.finalY || startY + 12
+          ) + 10;
+        };
+
+        let currentY = 44;
+
+        currentY = addSection(
+          "Visit Summary",
+          ["Metric", "Value"],
+          [
+            ["Total visits", data.visits.total],
+            ["Daily average", data.visits.dailyAverage],
+          ],
+          currentY
+        );
+
+        currentY = addSection(
+          "Visits by Complaint",
+          ["Complaint", "Visits"],
+          data.visits.byComplaint.map((item) => [
+            item.complaint,
+            item.count,
+          ]),
+          currentY
+        );
+
+        currentY = addSection(
+          "Medicine Given",
+          ["Medicine", "Total Quantity", "Number of Visits"],
+          data.visits.medicinesGiven.map((item) => [
+            item.medicine,
+            item.quantity,
+            item.visits,
+          ]),
+          currentY
+        );
+
+        currentY = addSection(
+          "Informed Teachers / Advisers and Guardians",
+          ["Category", "Visits", "Percentage"],
+          [
+            [
+              "Adviser informed",
+              data.visits.informed.adviser.count,
+              `${data.visits.informed.adviser.percentage}%`,
+            ],
+            [
+              "Guardian informed",
+              data.visits.informed.guardian.count,
+              `${data.visits.informed.guardian.percentage}%`,
+            ],
+          ],
+          currentY
+        );
+
+        addSection(
+          "Visits by Patient Type",
+          ["Patient Type", "Visits"],
+          [
+            ["Student", data.visits.byPatientType.student],
+            ["Others", data.visits.byPatientType.others.total],
+            ...data.visits.byPatientType.others.breakdown.map((item) => [
+              `  ${item.patientType}`,
+              item.count,
+            ]),
+          ],
+          currentY
+        );
+      } else {
+        const body = exportRows
+          .filter((row) => row.length === 2)
+          .map((row) => [String(row[0]), String(row[1])]);
+
+        autoTable(pdf, {
+          startY: 44,
+          head: [["Report details", "Value"]],
+          body,
+          theme: "grid",
+          headStyles: {
+            fillColor: [30, 79, 216],
+          },
+          styles: {
+            fontSize: 9,
+            cellPadding: 3,
+          },
+          margin: { left: 14, right: 14 },
+        });
+      }
 
       pdf.save(`Klaro-${activeTab}-Report-${period}.pdf`);
 
@@ -637,10 +831,12 @@ export default function ReportsPage() {
           icon: Activity,
         },
         {
-          title: "Complaint types",
-          value: formatNumber(data.visits.byComplaint.length),
-          subtitle: "recorded complaint categories",
-          icon: FileText,
+          title: "Most given medicine",
+          value: data.visits.medicinesGiven[0]?.medicine || "—",
+          subtitle: data.visits.medicinesGiven[0]
+            ? `${formatNumber(data.visits.medicinesGiven[0].quantity)} units given`
+            : "No medicine given",
+          icon: Pill,
         },
       ]
     : [];
@@ -650,30 +846,28 @@ export default function ReportsPage() {
   const medicineCards = data
     ? [
         {
-          title: "Units dispensed",
-          value: formatNumber(data.medicine.totalDispensed),
-          subtitle: periodLabel(period).toLowerCase(),
-          icon: Pill,
+          title: "Total medicines",
+          value: formatNumber(data.medicine.totalMedicines),
+          subtitle: "registered in inventory",
+          icon: Package,
         },
         {
-          title: "Low stock",
-          value: formatNumber(data.medicine.lowStockBatches),
-          subtitle: "batches below stock threshold",
+          title: "Medicines with stock",
+          value: formatNumber(data.medicine.medicinesWithStock),
+          subtitle: "registered medicines",
+          icon: CheckCircle2,
+        },
+        {
+          title: "Medicines without stock",
+          value: formatNumber(data.medicine.medicinesWithoutStock),
+          subtitle: "need restocking",
           icon: AlertTriangle,
         },
         {
-          title: "Expiring in 30 days",
-          value: formatNumber(data.medicine.expiringBatches),
-          subtitle: "batches to check",
-          icon: Clock,
-        },
-        {
-          title: "Most used",
-          value: data.medicine.usage[0]?.medicine || "—",
-          subtitle: data.medicine.usage[0]
-            ? `${formatNumber(data.medicine.usage[0].quantity)} units`
-            : "No dispensing data",
-          icon: Package,
+          title: "Medicine dispensed",
+          value: formatNumber(data.medicine.totalDispensed),
+          subtitle: periodLabel(period).toLowerCase(),
+          icon: Pill,
         },
       ]
     : [];
@@ -693,13 +887,13 @@ export default function ReportsPage() {
           icon: TrendingUp,
         },
         {
-          title: "Text changed",
+          title: "Reviewed",
           value: formatNumber(data.ocr.changedDocuments),
           subtitle: "original and corrected text differ",
           icon: CheckCircle2,
         },
         {
-          title: "Text unchanged",
+          title: "Unreviewed",
           value: formatNumber(data.ocr.unchangedDocuments),
           subtitle: "original and corrected text match",
           icon: FileCheck,
@@ -906,22 +1100,7 @@ export default function ReportsPage() {
 
               {activeTab === "patients" && (
                 <div className="space-y-4">
-                  {/* PATIENTS BY PROGRAM */}
-
                   <div className="flex flex-wrap gap-4">
-                    <div className="min-w-0 flex-[1_1_380px]">
-                      <ReportPanel
-                        title="Patients by program"
-                        subtitle="Active registered patients grouped by program"
-                      >
-                        <HorizontalBars
-                          items={data.patients.byProgram}
-                          labelKey="program"
-                          valueKey="count"
-                        />
-                      </ReportPanel>
-                    </div>
-
                     <div className="min-w-0 flex-[2_1_460px]">
                       <ReportPanel title="Registered patients">
                         <DataTable
@@ -955,49 +1134,75 @@ export default function ReportsPage() {
                         />
                       </ReportPanel>
                     </div>
-                  </div>
-
-                  {/* PATIENTS BY YEAR LEVEL AND GENDER */}
-                  <div className="flex flex-wrap gap-4">
-                    <div className="min-w-0 flex-[1_1_380px]">
-                      <ReportPanel
-                        title="Patients by year level"
-                        subtitle="Active registered patients grouped by year level"
-                      >
-                        <HorizontalBars
-                          items={data.patients.byYearLevel}
-                          labelKey="yearLevel"
-                          valueKey="count"
-                          color="bg-[#218779]"
-                        />
-                      </ReportPanel>
-                    </div>
 
                     <div className="min-w-0 flex-[1_1_380px]">
                       <ReportPanel
-                        title="Patients by gender"
-                        subtitle="Active registered patients grouped by recorded gender"
+                        title="Patients by program"
+                        subtitle="Active registered patients grouped by program"
                       >
                         <HorizontalBars
-                          items={data.patients.byGender}
-                          labelKey="gender"
+                          items={data.patients.byProgram}
+                          labelKey="program"
                           valueKey="count"
-                          color="bg-[#7C5CC4]"
                         />
                       </ReportPanel>
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <ReportPanel
+                      title="Patients by year level"
+                      subtitle="Active patients grouped by year level"
+                      compact
+                    >
+                      <HorizontalBars
+                        items={data.patients.byYearLevel}
+                        labelKey="yearLevel"
+                        valueKey="count"
+                        color="bg-[#218779]"
+                      />
+                    </ReportPanel>
+
+                    <ReportPanel
+                      title="Patients by gender"
+                      subtitle="Active patients grouped by gender"
+                      compact
+                    >
+                      <HorizontalBars
+                        items={data.patients.byGender}
+                        labelKey="gender"
+                        valueKey="count"
+                        color="bg-[#7C5CC4]"
+                      />
+                    </ReportPanel>
+
+                    <ReportPanel
+                      title="Others"
+                      subtitle="Non-student patients by category"
+                      compact
+                    >
+                      <HorizontalBars
+                        items={data.patients.byType}
+                        labelKey="patientType"
+                        valueKey="count"
+                        color="bg-[#D18A35]"
+                      />
+                    </ReportPanel>
                   </div>
+                </div>
               )}
 
               {/* VISITS */}
 
               {activeTab === "visits" && (
-                <div className="flex flex-wrap gap-4">
-                  <div className="min-w-0 flex-[1_1_380px]">
+                <div className="space-y-4">
+                  {/* ROW 1: THREE CARDS SIDE BY SIDE */}
+
+                  <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3">
                     <ReportPanel
                       title="Visits by complaint"
-                      subtitle={`${periodLabel(period)} · ${monthText}`}
+                      subtitle="Recorded complaints during the selected period"
+                      compact
                     >
                       <HorizontalBars
                         items={data.visits.byComplaint}
@@ -1005,66 +1210,224 @@ export default function ReportsPage() {
                         valueKey="count"
                       />
                     </ReportPanel>
-                  </div>
 
-                  <div className="min-w-0 flex-[2_1_460px]">
                     <ReportPanel
-                      title="Complaint breakdown"
-                      subtitle="Visits grouped by recorded complaint"
+                      title="Adviser / teacher informed"
+                      subtitle="Visits where the adviser or teacher was informed"
+                      compact
                     >
-                      <DataTable
-                        headers={[
-                          "Complaint",
-                          "Visits",
-                          "Share",
-                          "Trend",
-                        ]}
-                        rows={data.visits.byComplaint.map((item) => {
-                          const share =
-                            data.visits.total > 0
-                              ? Math.round(
-                                  (item.count / data.visits.total) * 100
-                                )
-                              : 0;
+                      <p className="text-3xl font-extrabold text-[#0F2F8F]">
+                        {data.visits.informed.adviser.percentage.toFixed(2)}%
+                      </p>
 
-                          return [
-                            <span
-                              className="font-semibold"
-                              key="complaint"
-                            >
-                              {item.complaint}
-                            </span>,
-                            formatNumber(item.count),
-                            `${share}%`,
-                            <StatusBadge
-                              key="trend"
-                              label="Recorded"
-                              type="blue"
-                            />,
-                          ];
-                        })}
-                      />
+                      <p className="mt-1 text-sm text-[#64748B]">
+                        {formatNumber(data.visits.informed.adviser.count)} of{" "}
+                        {formatNumber(data.visits.total)} visits
+                      </p>
 
-                      {visitTopComplaint && (
-                        <p className="mt-3 text-xs text-[#64748B]">
-                          Most frequent complaint: {visitTopComplaint}.
-                          Trend direction is not calculated from the
-                          available data.
-                        </p>
-                      )}
+                      <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-[#E8F0F9]">
+                        <div
+                          className="h-full rounded-full bg-[#1E4FD8]"
+                          style={{
+                            width: `${data.visits.informed.adviser.percentage}%`,
+                          }}
+                        />
+                      </div>
+                    </ReportPanel>
+
+                    <ReportPanel
+                      title="Guardian informed"
+                      subtitle="Visits where the guardian was informed"
+                      compact
+                    >
+                      <p className="text-3xl font-extrabold text-[#218779]">
+                        {data.visits.informed.guardian.percentage.toFixed(2)}%
+                      </p>
+
+                      <p className="mt-1 text-sm text-[#64748B]">
+                        {formatNumber(data.visits.informed.guardian.count)} of{" "}
+                        {formatNumber(data.visits.total)} visits
+                      </p>
+
+                      <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-[#E8F0F9]">
+                        <div
+                          className="h-full rounded-full bg-[#218779]"
+                          style={{
+                            width: `${data.visits.informed.guardian.percentage}%`,
+                          }}
+                        />
+                      </div>
                     </ReportPanel>
                   </div>
+
+                  {/* ROW 2: MEDICINE GIVEN - FULL WIDTH */}
+
+                  <ReportPanel
+                    title="Medicine given"
+                    subtitle="Medicines administered during clinic visits"
+                  >
+                    <DataTable
+                      headers={[
+                        "Medicine",
+                        "Total quantity given",
+                        "Number of visits",
+                      ]}
+                      rows={data.visits.medicinesGiven.map((item) => [
+                        <span
+                          key="medicine"
+                          className="font-semibold"
+                        >
+                          {item.medicine}
+                        </span>,
+                        formatNumber(item.quantity),
+                        formatNumber(item.visits),
+                      ])}
+                    />
+                  </ReportPanel>
+
+                  {/* ROW 3: VISITS BY PATIENT TYPE - FULL WIDTH */}
+
+                  <ReportPanel
+                    title="Visits by patient type"
+                    subtitle="Student visits and the breakdown of Others"
+                  >
+                    <div className="space-y-5">
+                      {/* STUDENT */}
+
+                      <div>
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="font-semibold text-[#0F172A]">
+                            Student
+                          </span>
+
+                          <span className="font-bold text-[#0F172A]">
+                            {formatNumber(data.visits.byPatientType.student)}
+                          </span>
+                        </div>
+
+                        <div className="h-[10px] overflow-hidden rounded-full bg-[#E8F0F9]">
+                          <div
+                            className="h-full rounded-full bg-[#1E4FD8]"
+                            style={{
+                              width: `${
+                                data.visits.total > 0
+                                  ? (data.visits.byPatientType.student /
+                                      data.visits.total) *
+                                    100
+                                  : 0
+                              }%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* OTHERS */}
+
+                      <div>
+                        <div className="mb-3 flex items-center justify-between">
+                          <span className="font-semibold text-[#0F172A]">
+                            Others
+                          </span>
+
+                          <span className="font-bold text-[#0F172A]">
+                            {formatNumber(
+                              data.visits.byPatientType.others.total
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="ml-4 space-y-3 border-l-2 border-[#E3EBF5] pl-4">
+                          {data.visits.byPatientType.others.breakdown.map(
+                            (item) => (
+                              <div key={item.patientType}>
+                                <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                                  <span className="text-[#475569]">
+                                    {item.patientType}
+                                  </span>
+
+                                  <span className="font-semibold text-[#0F172A]">
+                                    {formatNumber(item.count)}
+                                  </span>
+                                </div>
+
+                                <div className="h-2 overflow-hidden rounded-full bg-[#E8F0F9]">
+                                  <div
+                                    className="h-full rounded-full bg-[#D18A35]"
+                                    style={{
+                                      width: `${
+                                        data.visits.byPatientType.others
+                                          .total > 0
+                                          ? (item.count /
+                                              data.visits.byPatientType.others
+                                                .total) *
+                                            100
+                                          : 0
+                                      }%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </ReportPanel>
+
+                  {/* ROW 4: COMPLAINT BREAKDOWN - FULL WIDTH */}
+
+                  <ReportPanel
+                    title="Complaint breakdown"
+                    subtitle="Visit count and share by recorded complaint"
+                  >
+                    <DataTable
+                      headers={[
+                        "Complaint",
+                        "Visits",
+                        "Share",
+                      ]}
+                      rows={data.visits.byComplaint.map((item) => {
+                        const share =
+                          data.visits.total > 0
+                            ? (
+                                (item.count / data.visits.total) *
+                                100
+                              ).toFixed(2)
+                            : "0.00";
+
+                        return [
+                          <span
+                            className="font-semibold"
+                            key="complaint"
+                          >
+                            {item.complaint}
+                          </span>,
+                          formatNumber(item.count),
+                          `${share}%`,
+                        ];
+                      })}
+                    />
+
+                    {visitTopComplaint && (
+                      <p className="mt-3 text-xs text-[#64748B]">
+                        Most frequent complaint: {visitTopComplaint}.
+                      </p>
+                    )}
+                  </ReportPanel>
                 </div>
               )}
 
               {/* MEDICINE */}
 
               {activeTab === "medicine" && (
-                <div className="flex flex-wrap gap-4">
-                  <div className="min-w-0 flex-[1_1_380px]">
+                <div className="space-y-4">
+                  {/* ROW 1: STOCK USED AND MEDICINE STATUS SIDE BY SIDE */}
+
+                  <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
                     <ReportPanel
                       title="Stock used by medicine"
                       subtitle={`${periodLabel(period)} · ${monthText}`}
+                      compact
                     >
                       <HorizontalBars
                         items={data.medicine.usage}
@@ -1073,56 +1436,162 @@ export default function ReportsPage() {
                         color="bg-[#218779]"
                       />
                     </ReportPanel>
-                  </div>
 
-                  <div className="min-w-0 flex-[2_1_460px]">
                     <ReportPanel
-                      title="Medicine usage"
-                      subtitle="Dispensed quantities during the selected period"
+                      title="Medicine status"
+                      subtitle="Current inventory alerts and most-used medicine"
+                      compact
                     >
-                      <DataTable
-                        headers={["Medicine", "Used"]}
-                        rows={data.medicine.usage.map((item) => [
-                          <span
-                            className="font-semibold"
-                            key="medicine"
-                          >
-                            {item.medicine}
-                          </span>,
-                          formatNumber(item.quantity),
-                        ])}
-                      />
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-3 rounded-lg border border-[#F3DFD8] bg-[#FFF7F5] px-3 py-2.5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <AlertTriangle
+                              size={17}
+                              className="shrink-0 text-[#A1271B]"
+                            />
 
-                      <div className="mt-4 grid grid-cols-2 gap-3">
-                        <div className="rounded-lg bg-[#F7F9FC] p-3">
-                          <p className="text-xs text-[#64748B]">
-                            Remaining inventory
-                          </p>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#A1271B]">
+                                Low stock
+                              </p>
 
-                          <p className="mt-1 text-xl font-bold text-[#0F2F8F]">
-                            {formatNumber(
-                              data.medicine.totalRemainingStock
-                            )}
+                              <p className="text-[11px] text-[#8B4A43]">
+                                Batches below stock threshold
+                              </p>
+                            </div>
+                          </div>
+
+                          <p className="shrink-0 text-xl font-extrabold text-[#A1271B]">
+                            {formatNumber(data.medicine.lowStockBatches)}
                           </p>
                         </div>
 
-                        <div className="rounded-lg bg-[#F7F9FC] p-3">
-                          <p className="text-xs text-[#64748B]">
-                            Medicines in inventory
-                          </p>
+                        <div className="flex items-center justify-between gap-3 rounded-lg border border-[#F5E6C7] bg-[#FFFBEB] px-3 py-2.5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Clock
+                              size={17}
+                              className="shrink-0 text-[#A16207]"
+                            />
 
-                          <p className="mt-1 text-xl font-bold text-[#0F2F8F]">
-                            {formatNumber(data.medicine.totalMedicines)}
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#A16207]">
+                                Expiring in 30 days
+                              </p>
+
+                              <p className="text-[11px] text-[#8A641E]">
+                                Batches to check
+                              </p>
+                            </div>
+                          </div>
+
+                          <p className="shrink-0 text-xl font-extrabold text-[#A16207]">
+                            {formatNumber(data.medicine.expiringBatches)}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 rounded-lg border border-[#D5EBDD] bg-[#F0F9F3] px-3 py-2.5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Package
+                              size={17}
+                              className="shrink-0 text-[#1B6B3D]"
+                            />
+
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#1B6B3D]">
+                                Most used
+                              </p>
+
+                              <p className="truncate text-[11px] text-[#477A59]">
+                                {data.medicine.usage[0]
+                                  ? `${formatNumber(data.medicine.usage[0].quantity)} medicine dispensed`
+                                  : "No dispensing data"}
+                              </p>
+                            </div>
+                          </div>
+
+                          <p className="max-w-[55%] truncate text-right text-sm font-extrabold text-[#1B6B3D]">
+                            {data.medicine.usage[0]?.medicine || "—"}
                           </p>
                         </div>
                       </div>
-
-                      <p className="mt-3 text-xs text-[#64748B]">
-                        Stock status by individual medicine is not included
-                        in the current Reports API.
-                      </p>
                     </ReportPanel>
                   </div>
+
+                  {/* ROW 2: MEDICINE USAGE - FULL WIDTH */}
+
+                  <ReportPanel
+                    title="Medicine usage"
+                    subtitle="Dispensed quantities during the selected period"
+                  >
+                    <DataTable
+                      headers={["Medicine", "Used"]}
+                      rows={data.medicine.usage.map((item) => [
+                        <span
+                          className="font-semibold"
+                          key="medicine"
+                        >
+                          {item.medicine}
+                        </span>,
+                        formatNumber(item.quantity),
+                      ])}
+                    />
+
+                    {/* CURRENT INVENTORY SUMMARY */}
+
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                      <div className="rounded-lg bg-[#F7F9FC] p-3">
+                        <p className="text-xs text-[#64748B]">
+                          Total registered medicines
+                        </p>
+
+                        <p className="mt-1 text-xl font-bold text-[#0F2F8F]">
+                          {formatNumber(data.medicine.totalMedicines)}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg bg-[#F7F9FC] p-3">
+                        <p className="text-xs text-[#64748B]">
+                          Remaining units in inventory
+                        </p>
+
+                        <p className="mt-1 text-xl font-bold text-[#0F2F8F]">
+                          {formatNumber(
+                            data.medicine.totalRemainingStock
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg border border-[#D5EBDD] bg-[#F0F9F3] p-3">
+                        <p className="text-xs font-medium text-[#1B6B3D]">
+                          Medicines with stock
+                        </p>
+
+                        <p className="mt-1 text-xl font-bold text-[#1B6B3D]">
+                          {formatNumber(
+                            data.medicine.medicinesWithStock
+                          )}
+                          <span className="ml-1 text-sm font-medium">
+                            / {formatNumber(data.medicine.totalMedicines)}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg border border-[#F3DFD8] bg-[#FFF7F5] p-3">
+                        <p className="text-xs font-medium text-[#A1271B]">
+                          Medicines without stock
+                        </p>
+
+                        <p className="mt-1 text-xl font-bold text-[#A1271B]">
+                          {formatNumber(
+                            data.medicine.medicinesWithoutStock
+                          )}
+                          <span className="ml-1 text-sm font-medium">
+                            / {formatNumber(data.medicine.totalMedicines)}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+                  </ReportPanel>
                 </div>
               )}
 
@@ -1151,7 +1620,7 @@ export default function ReportsPage() {
                           <div>
                             <div className="mb-1 flex justify-between text-sm">
                               <span className="text-[#64748B]">
-                                Text changed
+                                Reviewed
                               </span>
 
                               <strong className="text-[#0F172A]">
@@ -1178,7 +1647,7 @@ export default function ReportsPage() {
                           <div>
                             <div className="mb-1 flex justify-between text-sm">
                               <span className="text-[#64748B]">
-                                Text unchanged
+                                Unreviewed
                               </span>
 
                               <strong className="text-[#0F172A]">

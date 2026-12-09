@@ -46,7 +46,7 @@ const menuItems = [
     icon: ClipboardList,
   },
   {
-    name: "Medicine Log",
+    name: "Inventory",
     href: "/medicine-log",
     icon: Pill,
   },

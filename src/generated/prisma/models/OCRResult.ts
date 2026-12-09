@@ -69,6 +69,7 @@ export type OCRResultCountAggregateOutputType = {
   documentId: number
   originalText: number
   correctedText: number
+  structuredRecord: number
   confidence: number
   status: number
   processingMethod: number
@@ -122,6 +123,7 @@ export type OCRResultCountAggregateInputType = {
   documentId?: true
   originalText?: true
   correctedText?: true
+  structuredRecord?: true
   confidence?: true
   status?: true
   processingMethod?: true
@@ -222,6 +224,7 @@ export type OCRResultGroupByOutputType = {
   documentId: number
   originalText: string
   correctedText: string
+  structuredRecord: runtime.JsonValue | null
   confidence: number | null
   status: string
   processingMethod: string | null
@@ -258,6 +261,7 @@ export type OCRResultWhereInput = {
   documentId?: Prisma.IntFilter<"OCRResult"> | number
   originalText?: Prisma.StringFilter<"OCRResult"> | string
   correctedText?: Prisma.StringFilter<"OCRResult"> | string
+  structuredRecord?: Prisma.JsonNullableFilter<"OCRResult">
   confidence?: Prisma.FloatNullableFilter<"OCRResult"> | number | null
   status?: Prisma.StringFilter<"OCRResult"> | string
   processingMethod?: Prisma.StringNullableFilter<"OCRResult"> | string | null
@@ -273,6 +277,7 @@ export type OCRResultOrderByWithRelationInput = {
   documentId?: Prisma.SortOrder
   originalText?: Prisma.SortOrder
   correctedText?: Prisma.SortOrder
+  structuredRecord?: Prisma.SortOrderInput | Prisma.SortOrder
   confidence?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   processingMethod?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -291,6 +296,7 @@ export type OCRResultWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.OCRResultWhereInput | Prisma.OCRResultWhereInput[]
   originalText?: Prisma.StringFilter<"OCRResult"> | string
   correctedText?: Prisma.StringFilter<"OCRResult"> | string
+  structuredRecord?: Prisma.JsonNullableFilter<"OCRResult">
   confidence?: Prisma.FloatNullableFilter<"OCRResult"> | number | null
   status?: Prisma.StringFilter<"OCRResult"> | string
   processingMethod?: Prisma.StringNullableFilter<"OCRResult"> | string | null
@@ -306,6 +312,7 @@ export type OCRResultOrderByWithAggregationInput = {
   documentId?: Prisma.SortOrder
   originalText?: Prisma.SortOrder
   correctedText?: Prisma.SortOrder
+  structuredRecord?: Prisma.SortOrderInput | Prisma.SortOrder
   confidence?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   processingMethod?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -327,6 +334,7 @@ export type OCRResultScalarWhereWithAggregatesInput = {
   documentId?: Prisma.IntWithAggregatesFilter<"OCRResult"> | number
   originalText?: Prisma.StringWithAggregatesFilter<"OCRResult"> | string
   correctedText?: Prisma.StringWithAggregatesFilter<"OCRResult"> | string
+  structuredRecord?: Prisma.JsonNullableWithAggregatesFilter<"OCRResult">
   confidence?: Prisma.FloatNullableWithAggregatesFilter<"OCRResult"> | number | null
   status?: Prisma.StringWithAggregatesFilter<"OCRResult"> | string
   processingMethod?: Prisma.StringNullableWithAggregatesFilter<"OCRResult"> | string | null
@@ -338,6 +346,7 @@ export type OCRResultScalarWhereWithAggregatesInput = {
 export type OCRResultCreateInput = {
   originalText: string
   correctedText: string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: number | null
   status?: string
   processingMethod?: string | null
@@ -353,6 +362,7 @@ export type OCRResultUncheckedCreateInput = {
   documentId: number
   originalText: string
   correctedText: string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: number | null
   status?: string
   processingMethod?: string | null
@@ -365,6 +375,7 @@ export type OCRResultUncheckedCreateInput = {
 export type OCRResultUpdateInput = {
   originalText?: Prisma.StringFieldUpdateOperationsInput | string
   correctedText?: Prisma.StringFieldUpdateOperationsInput | string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -380,6 +391,7 @@ export type OCRResultUncheckedUpdateInput = {
   documentId?: Prisma.IntFieldUpdateOperationsInput | number
   originalText?: Prisma.StringFieldUpdateOperationsInput | string
   correctedText?: Prisma.StringFieldUpdateOperationsInput | string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -394,6 +406,7 @@ export type OCRResultCreateManyInput = {
   documentId: number
   originalText: string
   correctedText: string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: number | null
   status?: string
   processingMethod?: string | null
@@ -405,6 +418,7 @@ export type OCRResultCreateManyInput = {
 export type OCRResultUpdateManyMutationInput = {
   originalText?: Prisma.StringFieldUpdateOperationsInput | string
   correctedText?: Prisma.StringFieldUpdateOperationsInput | string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -418,6 +432,7 @@ export type OCRResultUncheckedUpdateManyInput = {
   documentId?: Prisma.IntFieldUpdateOperationsInput | number
   originalText?: Prisma.StringFieldUpdateOperationsInput | string
   correctedText?: Prisma.StringFieldUpdateOperationsInput | string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -436,6 +451,7 @@ export type OCRResultCountOrderByAggregateInput = {
   documentId?: Prisma.SortOrder
   originalText?: Prisma.SortOrder
   correctedText?: Prisma.SortOrder
+  structuredRecord?: Prisma.SortOrder
   confidence?: Prisma.SortOrder
   status?: Prisma.SortOrder
   processingMethod?: Prisma.SortOrder
@@ -544,6 +560,7 @@ export type OCRResultUpdateOneRequiredWithoutWordsNestedInput = {
 export type OCRResultCreateWithoutDocumentInput = {
   originalText: string
   correctedText: string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: number | null
   status?: string
   processingMethod?: string | null
@@ -557,6 +574,7 @@ export type OCRResultUncheckedCreateWithoutDocumentInput = {
   id?: number
   originalText: string
   correctedText: string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: number | null
   status?: string
   processingMethod?: string | null
@@ -585,6 +603,7 @@ export type OCRResultUpdateToOneWithWhereWithoutDocumentInput = {
 export type OCRResultUpdateWithoutDocumentInput = {
   originalText?: Prisma.StringFieldUpdateOperationsInput | string
   correctedText?: Prisma.StringFieldUpdateOperationsInput | string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -598,6 +617,7 @@ export type OCRResultUncheckedUpdateWithoutDocumentInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   originalText?: Prisma.StringFieldUpdateOperationsInput | string
   correctedText?: Prisma.StringFieldUpdateOperationsInput | string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -610,6 +630,7 @@ export type OCRResultUncheckedUpdateWithoutDocumentInput = {
 export type OCRResultCreateWithoutWordsInput = {
   originalText: string
   correctedText: string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: number | null
   status?: string
   processingMethod?: string | null
@@ -624,6 +645,7 @@ export type OCRResultUncheckedCreateWithoutWordsInput = {
   documentId: number
   originalText: string
   correctedText: string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: number | null
   status?: string
   processingMethod?: string | null
@@ -651,6 +673,7 @@ export type OCRResultUpdateToOneWithWhereWithoutWordsInput = {
 export type OCRResultUpdateWithoutWordsInput = {
   originalText?: Prisma.StringFieldUpdateOperationsInput | string
   correctedText?: Prisma.StringFieldUpdateOperationsInput | string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -665,6 +688,7 @@ export type OCRResultUncheckedUpdateWithoutWordsInput = {
   documentId?: Prisma.IntFieldUpdateOperationsInput | number
   originalText?: Prisma.StringFieldUpdateOperationsInput | string
   correctedText?: Prisma.StringFieldUpdateOperationsInput | string
+  structuredRecord?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   confidence?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   processingMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -709,6 +733,7 @@ export type OCRResultSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   documentId?: boolean
   originalText?: boolean
   correctedText?: boolean
+  structuredRecord?: boolean
   confidence?: boolean
   status?: boolean
   processingMethod?: boolean
@@ -725,6 +750,7 @@ export type OCRResultSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
   documentId?: boolean
   originalText?: boolean
   correctedText?: boolean
+  structuredRecord?: boolean
   confidence?: boolean
   status?: boolean
   processingMethod?: boolean
@@ -739,6 +765,7 @@ export type OCRResultSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
   documentId?: boolean
   originalText?: boolean
   correctedText?: boolean
+  structuredRecord?: boolean
   confidence?: boolean
   status?: boolean
   processingMethod?: boolean
@@ -753,6 +780,7 @@ export type OCRResultSelectScalar = {
   documentId?: boolean
   originalText?: boolean
   correctedText?: boolean
+  structuredRecord?: boolean
   confidence?: boolean
   status?: boolean
   processingMethod?: boolean
@@ -761,7 +789,7 @@ export type OCRResultSelectScalar = {
   updatedAt?: boolean
 }
 
-export type OCRResultOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "documentId" | "originalText" | "correctedText" | "confidence" | "status" | "processingMethod" | "correctedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["oCRResult"]>
+export type OCRResultOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "documentId" | "originalText" | "correctedText" | "structuredRecord" | "confidence" | "status" | "processingMethod" | "correctedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["oCRResult"]>
 export type OCRResultInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   words?: boolean | Prisma.OCRResult$wordsArgs<ExtArgs>
   document?: boolean | Prisma.DocumentDefaultArgs<ExtArgs>
@@ -785,6 +813,7 @@ export type $OCRResultPayload<ExtArgs extends runtime.Types.Extensions.InternalA
     documentId: number
     originalText: string
     correctedText: string
+    structuredRecord: runtime.JsonValue | null
     confidence: number | null
     status: string
     processingMethod: string | null
@@ -1220,6 +1249,7 @@ export interface OCRResultFieldRefs {
   readonly documentId: Prisma.FieldRef<"OCRResult", 'Int'>
   readonly originalText: Prisma.FieldRef<"OCRResult", 'String'>
   readonly correctedText: Prisma.FieldRef<"OCRResult", 'String'>
+  readonly structuredRecord: Prisma.FieldRef<"OCRResult", 'Json'>
   readonly confidence: Prisma.FieldRef<"OCRResult", 'Float'>
   readonly status: Prisma.FieldRef<"OCRResult", 'String'>
   readonly processingMethod: Prisma.FieldRef<"OCRResult", 'String'>

@@ -39,6 +39,8 @@ export type VisitationLogSumAggregateOutputType = {
 export type VisitationLogMinAggregateOutputType = {
   id: number | null
   patientId: number | null
+  patientType: string | null
+  otherPatientType: $Enums.OtherPatientType | null
   visitorName: string | null
   visitDate: Date | null
   timeIn: string | null
@@ -50,6 +52,7 @@ export type VisitationLogMinAggregateOutputType = {
   adviserInformed: string | null
   adviserName: string | null
   guardianInformed: string | null
+  guardianName: string | null
   finalEvaluation: string | null
   timeOut: string | null
   nod: string | null
@@ -60,6 +63,8 @@ export type VisitationLogMinAggregateOutputType = {
 export type VisitationLogMaxAggregateOutputType = {
   id: number | null
   patientId: number | null
+  patientType: string | null
+  otherPatientType: $Enums.OtherPatientType | null
   visitorName: string | null
   visitDate: Date | null
   timeIn: string | null
@@ -71,6 +76,7 @@ export type VisitationLogMaxAggregateOutputType = {
   adviserInformed: string | null
   adviserName: string | null
   guardianInformed: string | null
+  guardianName: string | null
   finalEvaluation: string | null
   timeOut: string | null
   nod: string | null
@@ -81,6 +87,8 @@ export type VisitationLogMaxAggregateOutputType = {
 export type VisitationLogCountAggregateOutputType = {
   id: number
   patientId: number
+  patientType: number
+  otherPatientType: number
   visitorName: number
   visitDate: number
   timeIn: number
@@ -92,6 +100,7 @@ export type VisitationLogCountAggregateOutputType = {
   adviserInformed: number
   adviserName: number
   guardianInformed: number
+  guardianName: number
   finalEvaluation: number
   timeOut: number
   nod: number
@@ -114,6 +123,8 @@ export type VisitationLogSumAggregateInputType = {
 export type VisitationLogMinAggregateInputType = {
   id?: true
   patientId?: true
+  patientType?: true
+  otherPatientType?: true
   visitorName?: true
   visitDate?: true
   timeIn?: true
@@ -125,6 +136,7 @@ export type VisitationLogMinAggregateInputType = {
   adviserInformed?: true
   adviserName?: true
   guardianInformed?: true
+  guardianName?: true
   finalEvaluation?: true
   timeOut?: true
   nod?: true
@@ -135,6 +147,8 @@ export type VisitationLogMinAggregateInputType = {
 export type VisitationLogMaxAggregateInputType = {
   id?: true
   patientId?: true
+  patientType?: true
+  otherPatientType?: true
   visitorName?: true
   visitDate?: true
   timeIn?: true
@@ -146,6 +160,7 @@ export type VisitationLogMaxAggregateInputType = {
   adviserInformed?: true
   adviserName?: true
   guardianInformed?: true
+  guardianName?: true
   finalEvaluation?: true
   timeOut?: true
   nod?: true
@@ -156,6 +171,8 @@ export type VisitationLogMaxAggregateInputType = {
 export type VisitationLogCountAggregateInputType = {
   id?: true
   patientId?: true
+  patientType?: true
+  otherPatientType?: true
   visitorName?: true
   visitDate?: true
   timeIn?: true
@@ -167,6 +184,7 @@ export type VisitationLogCountAggregateInputType = {
   adviserInformed?: true
   adviserName?: true
   guardianInformed?: true
+  guardianName?: true
   finalEvaluation?: true
   timeOut?: true
   nod?: true
@@ -264,6 +282,8 @@ export type VisitationLogGroupByArgs<ExtArgs extends runtime.Types.Extensions.In
 export type VisitationLogGroupByOutputType = {
   id: number
   patientId: number | null
+  patientType: string | null
+  otherPatientType: $Enums.OtherPatientType | null
   visitorName: string | null
   visitDate: Date
   timeIn: string
@@ -275,6 +295,7 @@ export type VisitationLogGroupByOutputType = {
   adviserInformed: string
   adviserName: string | null
   guardianInformed: string
+  guardianName: string | null
   finalEvaluation: string | null
   timeOut: string | null
   nod: string | null
@@ -308,6 +329,8 @@ export type VisitationLogWhereInput = {
   NOT?: Prisma.VisitationLogWhereInput | Prisma.VisitationLogWhereInput[]
   id?: Prisma.IntFilter<"VisitationLog"> | number
   patientId?: Prisma.IntNullableFilter<"VisitationLog"> | number | null
+  patientType?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
+  otherPatientType?: Prisma.EnumOtherPatientTypeNullableFilter<"VisitationLog"> | $Enums.OtherPatientType | null
   visitorName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   visitDate?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
   timeIn?: Prisma.StringFilter<"VisitationLog"> | string
@@ -319,6 +342,7 @@ export type VisitationLogWhereInput = {
   adviserInformed?: Prisma.StringFilter<"VisitationLog"> | string
   adviserName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   guardianInformed?: Prisma.StringFilter<"VisitationLog"> | string
+  guardianName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   finalEvaluation?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   timeOut?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   nod?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
@@ -331,6 +355,8 @@ export type VisitationLogWhereInput = {
 export type VisitationLogOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrderInput | Prisma.SortOrder
+  patientType?: Prisma.SortOrderInput | Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrderInput | Prisma.SortOrder
   visitorName?: Prisma.SortOrderInput | Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
@@ -342,6 +368,7 @@ export type VisitationLogOrderByWithRelationInput = {
   adviserInformed?: Prisma.SortOrder
   adviserName?: Prisma.SortOrderInput | Prisma.SortOrder
   guardianInformed?: Prisma.SortOrder
+  guardianName?: Prisma.SortOrderInput | Prisma.SortOrder
   finalEvaluation?: Prisma.SortOrderInput | Prisma.SortOrder
   timeOut?: Prisma.SortOrderInput | Prisma.SortOrder
   nod?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -357,6 +384,8 @@ export type VisitationLogWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.VisitationLogWhereInput[]
   NOT?: Prisma.VisitationLogWhereInput | Prisma.VisitationLogWhereInput[]
   patientId?: Prisma.IntNullableFilter<"VisitationLog"> | number | null
+  patientType?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
+  otherPatientType?: Prisma.EnumOtherPatientTypeNullableFilter<"VisitationLog"> | $Enums.OtherPatientType | null
   visitorName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   visitDate?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
   timeIn?: Prisma.StringFilter<"VisitationLog"> | string
@@ -368,6 +397,7 @@ export type VisitationLogWhereUniqueInput = Prisma.AtLeast<{
   adviserInformed?: Prisma.StringFilter<"VisitationLog"> | string
   adviserName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   guardianInformed?: Prisma.StringFilter<"VisitationLog"> | string
+  guardianName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   finalEvaluation?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   timeOut?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   nod?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
@@ -380,6 +410,8 @@ export type VisitationLogWhereUniqueInput = Prisma.AtLeast<{
 export type VisitationLogOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrderInput | Prisma.SortOrder
+  patientType?: Prisma.SortOrderInput | Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrderInput | Prisma.SortOrder
   visitorName?: Prisma.SortOrderInput | Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
@@ -391,6 +423,7 @@ export type VisitationLogOrderByWithAggregationInput = {
   adviserInformed?: Prisma.SortOrder
   adviserName?: Prisma.SortOrderInput | Prisma.SortOrder
   guardianInformed?: Prisma.SortOrder
+  guardianName?: Prisma.SortOrderInput | Prisma.SortOrder
   finalEvaluation?: Prisma.SortOrderInput | Prisma.SortOrder
   timeOut?: Prisma.SortOrderInput | Prisma.SortOrder
   nod?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -409,6 +442,8 @@ export type VisitationLogScalarWhereWithAggregatesInput = {
   NOT?: Prisma.VisitationLogScalarWhereWithAggregatesInput | Prisma.VisitationLogScalarWhereWithAggregatesInput[]
   id?: Prisma.IntWithAggregatesFilter<"VisitationLog"> | number
   patientId?: Prisma.IntNullableWithAggregatesFilter<"VisitationLog"> | number | null
+  patientType?: Prisma.StringNullableWithAggregatesFilter<"VisitationLog"> | string | null
+  otherPatientType?: Prisma.EnumOtherPatientTypeNullableWithAggregatesFilter<"VisitationLog"> | $Enums.OtherPatientType | null
   visitorName?: Prisma.StringNullableWithAggregatesFilter<"VisitationLog"> | string | null
   visitDate?: Prisma.DateTimeWithAggregatesFilter<"VisitationLog"> | Date | string
   timeIn?: Prisma.StringWithAggregatesFilter<"VisitationLog"> | string
@@ -420,6 +455,7 @@ export type VisitationLogScalarWhereWithAggregatesInput = {
   adviserInformed?: Prisma.StringWithAggregatesFilter<"VisitationLog"> | string
   adviserName?: Prisma.StringNullableWithAggregatesFilter<"VisitationLog"> | string | null
   guardianInformed?: Prisma.StringWithAggregatesFilter<"VisitationLog"> | string
+  guardianName?: Prisma.StringNullableWithAggregatesFilter<"VisitationLog"> | string | null
   finalEvaluation?: Prisma.StringNullableWithAggregatesFilter<"VisitationLog"> | string | null
   timeOut?: Prisma.StringNullableWithAggregatesFilter<"VisitationLog"> | string | null
   nod?: Prisma.StringNullableWithAggregatesFilter<"VisitationLog"> | string | null
@@ -428,6 +464,8 @@ export type VisitationLogScalarWhereWithAggregatesInput = {
 }
 
 export type VisitationLogCreateInput = {
+  patientType?: string | null
+  otherPatientType?: $Enums.OtherPatientType | null
   visitorName?: string | null
   visitDate: Date | string
   timeIn: string
@@ -439,6 +477,7 @@ export type VisitationLogCreateInput = {
   adviserInformed?: string
   adviserName?: string | null
   guardianInformed?: string
+  guardianName?: string | null
   finalEvaluation?: string | null
   timeOut?: string | null
   nod?: string | null
@@ -451,6 +490,8 @@ export type VisitationLogCreateInput = {
 export type VisitationLogUncheckedCreateInput = {
   id?: number
   patientId?: number | null
+  patientType?: string | null
+  otherPatientType?: $Enums.OtherPatientType | null
   visitorName?: string | null
   visitDate: Date | string
   timeIn: string
@@ -462,6 +503,7 @@ export type VisitationLogUncheckedCreateInput = {
   adviserInformed?: string
   adviserName?: string | null
   guardianInformed?: string
+  guardianName?: string | null
   finalEvaluation?: string | null
   timeOut?: string | null
   nod?: string | null
@@ -471,6 +513,8 @@ export type VisitationLogUncheckedCreateInput = {
 }
 
 export type VisitationLogUpdateInput = {
+  patientType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
@@ -482,6 +526,7 @@ export type VisitationLogUpdateInput = {
   adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
   adviserName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -494,6 +539,8 @@ export type VisitationLogUpdateInput = {
 export type VisitationLogUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  patientType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
@@ -505,6 +552,7 @@ export type VisitationLogUncheckedUpdateInput = {
   adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
   adviserName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -516,6 +564,8 @@ export type VisitationLogUncheckedUpdateInput = {
 export type VisitationLogCreateManyInput = {
   id?: number
   patientId?: number | null
+  patientType?: string | null
+  otherPatientType?: $Enums.OtherPatientType | null
   visitorName?: string | null
   visitDate: Date | string
   timeIn: string
@@ -527,6 +577,7 @@ export type VisitationLogCreateManyInput = {
   adviserInformed?: string
   adviserName?: string | null
   guardianInformed?: string
+  guardianName?: string | null
   finalEvaluation?: string | null
   timeOut?: string | null
   nod?: string | null
@@ -535,6 +586,8 @@ export type VisitationLogCreateManyInput = {
 }
 
 export type VisitationLogUpdateManyMutationInput = {
+  patientType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
@@ -546,6 +599,7 @@ export type VisitationLogUpdateManyMutationInput = {
   adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
   adviserName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -556,6 +610,8 @@ export type VisitationLogUpdateManyMutationInput = {
 export type VisitationLogUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  patientType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
@@ -567,6 +623,7 @@ export type VisitationLogUncheckedUpdateManyInput = {
   adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
   adviserName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -587,6 +644,8 @@ export type VisitationLogOrderByRelationAggregateInput = {
 export type VisitationLogCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  patientType?: Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrder
   visitorName?: Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
@@ -598,6 +657,7 @@ export type VisitationLogCountOrderByAggregateInput = {
   adviserInformed?: Prisma.SortOrder
   adviserName?: Prisma.SortOrder
   guardianInformed?: Prisma.SortOrder
+  guardianName?: Prisma.SortOrder
   finalEvaluation?: Prisma.SortOrder
   timeOut?: Prisma.SortOrder
   nod?: Prisma.SortOrder
@@ -613,6 +673,8 @@ export type VisitationLogAvgOrderByAggregateInput = {
 export type VisitationLogMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  patientType?: Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrder
   visitorName?: Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
@@ -624,6 +686,7 @@ export type VisitationLogMaxOrderByAggregateInput = {
   adviserInformed?: Prisma.SortOrder
   adviserName?: Prisma.SortOrder
   guardianInformed?: Prisma.SortOrder
+  guardianName?: Prisma.SortOrder
   finalEvaluation?: Prisma.SortOrder
   timeOut?: Prisma.SortOrder
   nod?: Prisma.SortOrder
@@ -634,6 +697,8 @@ export type VisitationLogMaxOrderByAggregateInput = {
 export type VisitationLogMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   patientId?: Prisma.SortOrder
+  patientType?: Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrder
   visitorName?: Prisma.SortOrder
   visitDate?: Prisma.SortOrder
   timeIn?: Prisma.SortOrder
@@ -645,6 +710,7 @@ export type VisitationLogMinOrderByAggregateInput = {
   adviserInformed?: Prisma.SortOrder
   adviserName?: Prisma.SortOrder
   guardianInformed?: Prisma.SortOrder
+  guardianName?: Prisma.SortOrder
   finalEvaluation?: Prisma.SortOrder
   timeOut?: Prisma.SortOrder
   nod?: Prisma.SortOrder
@@ -721,6 +787,8 @@ export type VisitationLogUpdateOneWithoutMedicineTransactionsNestedInput = {
 }
 
 export type VisitationLogCreateWithoutPatientInput = {
+  patientType?: string | null
+  otherPatientType?: $Enums.OtherPatientType | null
   visitorName?: string | null
   visitDate: Date | string
   timeIn: string
@@ -732,6 +800,7 @@ export type VisitationLogCreateWithoutPatientInput = {
   adviserInformed?: string
   adviserName?: string | null
   guardianInformed?: string
+  guardianName?: string | null
   finalEvaluation?: string | null
   timeOut?: string | null
   nod?: string | null
@@ -742,6 +811,8 @@ export type VisitationLogCreateWithoutPatientInput = {
 
 export type VisitationLogUncheckedCreateWithoutPatientInput = {
   id?: number
+  patientType?: string | null
+  otherPatientType?: $Enums.OtherPatientType | null
   visitorName?: string | null
   visitDate: Date | string
   timeIn: string
@@ -753,6 +824,7 @@ export type VisitationLogUncheckedCreateWithoutPatientInput = {
   adviserInformed?: string
   adviserName?: string | null
   guardianInformed?: string
+  guardianName?: string | null
   finalEvaluation?: string | null
   timeOut?: string | null
   nod?: string | null
@@ -793,6 +865,8 @@ export type VisitationLogScalarWhereInput = {
   NOT?: Prisma.VisitationLogScalarWhereInput | Prisma.VisitationLogScalarWhereInput[]
   id?: Prisma.IntFilter<"VisitationLog"> | number
   patientId?: Prisma.IntNullableFilter<"VisitationLog"> | number | null
+  patientType?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
+  otherPatientType?: Prisma.EnumOtherPatientTypeNullableFilter<"VisitationLog"> | $Enums.OtherPatientType | null
   visitorName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   visitDate?: Prisma.DateTimeFilter<"VisitationLog"> | Date | string
   timeIn?: Prisma.StringFilter<"VisitationLog"> | string
@@ -804,6 +878,7 @@ export type VisitationLogScalarWhereInput = {
   adviserInformed?: Prisma.StringFilter<"VisitationLog"> | string
   adviserName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   guardianInformed?: Prisma.StringFilter<"VisitationLog"> | string
+  guardianName?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   finalEvaluation?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   timeOut?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
   nod?: Prisma.StringNullableFilter<"VisitationLog"> | string | null
@@ -812,6 +887,8 @@ export type VisitationLogScalarWhereInput = {
 }
 
 export type VisitationLogCreateWithoutMedicineTransactionsInput = {
+  patientType?: string | null
+  otherPatientType?: $Enums.OtherPatientType | null
   visitorName?: string | null
   visitDate: Date | string
   timeIn: string
@@ -823,6 +900,7 @@ export type VisitationLogCreateWithoutMedicineTransactionsInput = {
   adviserInformed?: string
   adviserName?: string | null
   guardianInformed?: string
+  guardianName?: string | null
   finalEvaluation?: string | null
   timeOut?: string | null
   nod?: string | null
@@ -834,6 +912,8 @@ export type VisitationLogCreateWithoutMedicineTransactionsInput = {
 export type VisitationLogUncheckedCreateWithoutMedicineTransactionsInput = {
   id?: number
   patientId?: number | null
+  patientType?: string | null
+  otherPatientType?: $Enums.OtherPatientType | null
   visitorName?: string | null
   visitDate: Date | string
   timeIn: string
@@ -845,6 +925,7 @@ export type VisitationLogUncheckedCreateWithoutMedicineTransactionsInput = {
   adviserInformed?: string
   adviserName?: string | null
   guardianInformed?: string
+  guardianName?: string | null
   finalEvaluation?: string | null
   timeOut?: string | null
   nod?: string | null
@@ -869,6 +950,8 @@ export type VisitationLogUpdateToOneWithWhereWithoutMedicineTransactionsInput = 
 }
 
 export type VisitationLogUpdateWithoutMedicineTransactionsInput = {
+  patientType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
@@ -880,6 +963,7 @@ export type VisitationLogUpdateWithoutMedicineTransactionsInput = {
   adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
   adviserName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -891,6 +975,8 @@ export type VisitationLogUpdateWithoutMedicineTransactionsInput = {
 export type VisitationLogUncheckedUpdateWithoutMedicineTransactionsInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   patientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  patientType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
@@ -902,6 +988,7 @@ export type VisitationLogUncheckedUpdateWithoutMedicineTransactionsInput = {
   adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
   adviserName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -911,6 +998,8 @@ export type VisitationLogUncheckedUpdateWithoutMedicineTransactionsInput = {
 
 export type VisitationLogCreateManyPatientInput = {
   id?: number
+  patientType?: string | null
+  otherPatientType?: $Enums.OtherPatientType | null
   visitorName?: string | null
   visitDate: Date | string
   timeIn: string
@@ -922,6 +1011,7 @@ export type VisitationLogCreateManyPatientInput = {
   adviserInformed?: string
   adviserName?: string | null
   guardianInformed?: string
+  guardianName?: string | null
   finalEvaluation?: string | null
   timeOut?: string | null
   nod?: string | null
@@ -930,6 +1020,8 @@ export type VisitationLogCreateManyPatientInput = {
 }
 
 export type VisitationLogUpdateWithoutPatientInput = {
+  patientType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
@@ -941,6 +1033,7 @@ export type VisitationLogUpdateWithoutPatientInput = {
   adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
   adviserName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -951,6 +1044,8 @@ export type VisitationLogUpdateWithoutPatientInput = {
 
 export type VisitationLogUncheckedUpdateWithoutPatientInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
+  patientType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
@@ -962,6 +1057,7 @@ export type VisitationLogUncheckedUpdateWithoutPatientInput = {
   adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
   adviserName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -972,6 +1068,8 @@ export type VisitationLogUncheckedUpdateWithoutPatientInput = {
 
 export type VisitationLogUncheckedUpdateManyWithoutPatientInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
+  patientType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   visitorName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   visitDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   timeIn?: Prisma.StringFieldUpdateOperationsInput | string
@@ -983,6 +1081,7 @@ export type VisitationLogUncheckedUpdateManyWithoutPatientInput = {
   adviserInformed?: Prisma.StringFieldUpdateOperationsInput | string
   adviserName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guardianInformed?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   finalEvaluation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   timeOut?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1024,6 +1123,8 @@ export type VisitationLogCountOutputTypeCountMedicineTransactionsArgs<ExtArgs ex
 export type VisitationLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   patientId?: boolean
+  patientType?: boolean
+  otherPatientType?: boolean
   visitorName?: boolean
   visitDate?: boolean
   timeIn?: boolean
@@ -1035,6 +1136,7 @@ export type VisitationLogSelect<ExtArgs extends runtime.Types.Extensions.Interna
   adviserInformed?: boolean
   adviserName?: boolean
   guardianInformed?: boolean
+  guardianName?: boolean
   finalEvaluation?: boolean
   timeOut?: boolean
   nod?: boolean
@@ -1048,6 +1150,8 @@ export type VisitationLogSelect<ExtArgs extends runtime.Types.Extensions.Interna
 export type VisitationLogSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   patientId?: boolean
+  patientType?: boolean
+  otherPatientType?: boolean
   visitorName?: boolean
   visitDate?: boolean
   timeIn?: boolean
@@ -1059,6 +1163,7 @@ export type VisitationLogSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   adviserInformed?: boolean
   adviserName?: boolean
   guardianInformed?: boolean
+  guardianName?: boolean
   finalEvaluation?: boolean
   timeOut?: boolean
   nod?: boolean
@@ -1070,6 +1175,8 @@ export type VisitationLogSelectCreateManyAndReturn<ExtArgs extends runtime.Types
 export type VisitationLogSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   patientId?: boolean
+  patientType?: boolean
+  otherPatientType?: boolean
   visitorName?: boolean
   visitDate?: boolean
   timeIn?: boolean
@@ -1081,6 +1188,7 @@ export type VisitationLogSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   adviserInformed?: boolean
   adviserName?: boolean
   guardianInformed?: boolean
+  guardianName?: boolean
   finalEvaluation?: boolean
   timeOut?: boolean
   nod?: boolean
@@ -1092,6 +1200,8 @@ export type VisitationLogSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
 export type VisitationLogSelectScalar = {
   id?: boolean
   patientId?: boolean
+  patientType?: boolean
+  otherPatientType?: boolean
   visitorName?: boolean
   visitDate?: boolean
   timeIn?: boolean
@@ -1103,6 +1213,7 @@ export type VisitationLogSelectScalar = {
   adviserInformed?: boolean
   adviserName?: boolean
   guardianInformed?: boolean
+  guardianName?: boolean
   finalEvaluation?: boolean
   timeOut?: boolean
   nod?: boolean
@@ -1110,7 +1221,7 @@ export type VisitationLogSelectScalar = {
   updatedAt?: boolean
 }
 
-export type VisitationLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "patientId" | "visitorName" | "visitDate" | "timeIn" | "courseYearBlock" | "complaint" | "signature" | "medicineGiven" | "quantity" | "adviserInformed" | "adviserName" | "guardianInformed" | "finalEvaluation" | "timeOut" | "nod" | "createdAt" | "updatedAt", ExtArgs["result"]["visitationLog"]>
+export type VisitationLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "patientId" | "patientType" | "otherPatientType" | "visitorName" | "visitDate" | "timeIn" | "courseYearBlock" | "complaint" | "signature" | "medicineGiven" | "quantity" | "adviserInformed" | "adviserName" | "guardianInformed" | "guardianName" | "finalEvaluation" | "timeOut" | "nod" | "createdAt" | "updatedAt", ExtArgs["result"]["visitationLog"]>
 export type VisitationLogInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   patient?: boolean | Prisma.VisitationLog$patientArgs<ExtArgs>
   medicineTransactions?: boolean | Prisma.VisitationLog$medicineTransactionsArgs<ExtArgs>
@@ -1132,6 +1243,8 @@ export type $VisitationLogPayload<ExtArgs extends runtime.Types.Extensions.Inter
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: number
     patientId: number | null
+    patientType: string | null
+    otherPatientType: $Enums.OtherPatientType | null
     visitorName: string | null
     visitDate: Date
     timeIn: string
@@ -1143,6 +1256,7 @@ export type $VisitationLogPayload<ExtArgs extends runtime.Types.Extensions.Inter
     adviserInformed: string
     adviserName: string | null
     guardianInformed: string
+    guardianName: string | null
     finalEvaluation: string | null
     timeOut: string | null
     nod: string | null
@@ -1575,6 +1689,8 @@ export interface Prisma__VisitationLogClient<T, Null = never, ExtArgs extends ru
 export interface VisitationLogFieldRefs {
   readonly id: Prisma.FieldRef<"VisitationLog", 'Int'>
   readonly patientId: Prisma.FieldRef<"VisitationLog", 'Int'>
+  readonly patientType: Prisma.FieldRef<"VisitationLog", 'String'>
+  readonly otherPatientType: Prisma.FieldRef<"VisitationLog", 'OtherPatientType'>
   readonly visitorName: Prisma.FieldRef<"VisitationLog", 'String'>
   readonly visitDate: Prisma.FieldRef<"VisitationLog", 'DateTime'>
   readonly timeIn: Prisma.FieldRef<"VisitationLog", 'String'>
@@ -1586,6 +1702,7 @@ export interface VisitationLogFieldRefs {
   readonly adviserInformed: Prisma.FieldRef<"VisitationLog", 'String'>
   readonly adviserName: Prisma.FieldRef<"VisitationLog", 'String'>
   readonly guardianInformed: Prisma.FieldRef<"VisitationLog", 'String'>
+  readonly guardianName: Prisma.FieldRef<"VisitationLog", 'String'>
   readonly finalEvaluation: Prisma.FieldRef<"VisitationLog", 'String'>
   readonly timeOut: Prisma.FieldRef<"VisitationLog", 'String'>
   readonly nod: Prisma.FieldRef<"VisitationLog", 'String'>

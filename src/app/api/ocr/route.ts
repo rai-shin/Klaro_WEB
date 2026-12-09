@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiSession } from "@/lib/auth-guard";
+import { Prisma } from "@/generated/prisma/client";
 
 // --------------------------------------------------
 // TYPES
@@ -159,6 +160,7 @@ export async function POST(request: Request) {
       documentId,
       originalText,
       correctedText,
+      structuredRecord,
       confidence,
       processingMethod,
       words,
@@ -201,6 +203,30 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    // ----------------------------------------
+    // VALIDATE STRUCTURED RECORD
+    // ----------------------------------------
+
+    if (
+      structuredRecord !== undefined &&
+      structuredRecord !== null &&
+      !isObject(structuredRecord)
+    ) {
+      return NextResponse.json(
+        {
+          message:
+            "Structured record must be a valid object or null.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const structuredRecordData =
+      structuredRecord === undefined ||
+      structuredRecord === null
+        ? Prisma.DbNull
+        : (structuredRecord as Prisma.InputJsonValue);
 
     // ----------------------------------------
     // CONVERT AND VALIDATE DOCUMENT ID
@@ -478,6 +504,7 @@ export async function POST(request: Request) {
             documentId: numericDocumentId,
             originalText,
             correctedText,
+            structuredRecord: structuredRecordData,
             confidence: numericConfidence,
             status: recordStatus,
             processingMethod,
@@ -497,6 +524,7 @@ export async function POST(request: Request) {
           update: {
             originalText,
             correctedText,
+            structuredRecord: structuredRecordData,
             confidence: numericConfidence,
             status: recordStatus,
             processingMethod,

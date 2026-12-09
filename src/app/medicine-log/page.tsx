@@ -12,7 +12,13 @@ import {
   ScanLine,
   ChevronDown,
   ChevronUp,
+  CheckCircle2,
+  FileSpreadsheet,
+  FileText,
 } from "lucide-react";
+import * as XLSX from "xlsx";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import Sidebar from "@/components/Sidebar";
 import LoadingScreen from "@/components/LoadingScreen";
 import { MEDICINE_DICTIONARY } from "@/lib/medicine-dictionary";
@@ -73,6 +79,7 @@ type SortDirection = "asc" | "desc";
 
 const LOW_STOCK_THRESHOLD = 50;
 const EXPIRY_WARNING_DAYS = 30;
+const ITEMS_PER_PAGE = 5;
 
 function getTodayUTC() {
   const now = new Date();
@@ -274,14 +281,17 @@ export default function MedicineLogPage() {
   const [records, setRecords] = useState<MedicineRecord[]>([]);
   const [search, setSearch] = useState("");
 
-  const [selectedMedicine, setSelectedMedicine] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDirection, setSortDirection] =
     useState<SortDirection>("asc");
 
+  // PAGINATION
+  const [currentPage, setCurrentPage] = useState(1);
+
   const [showForm, setShowForm] = useState(false);
   const [showAddDropdown, setShowAddDropdown] = useState(false);
+  const [showExportDropdown, setShowExportDropdown] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const [showOcrModal, setShowOcrModal] = useState(false);
@@ -297,6 +307,7 @@ export default function MedicineLogPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState("");
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
@@ -305,6 +316,9 @@ export default function MedicineLogPage() {
     expirationDate: "",
     totalIn: "",
   });
+
+  // Used only when "Others" is selected in the manual form.
+  const [otherMedicineName, setOtherMedicineName] = useState("");
 
   async function loadRecords() {
     try {
@@ -340,6 +354,21 @@ export default function MedicineLogPage() {
   useEffect(() => {
     loadRecords();
   }, []);
+
+  useEffect(() => {
+    if (!saveSuccess) return;
+
+    const timeout = window.setTimeout(() => {
+      setSaveSuccess("");
+    }, 1000);
+
+    return () => window.clearTimeout(timeout);
+  }, [saveSuccess]);
+
+  // RESET PAGINATION WHEN SEARCH, STATUS FILTER, OR SORTING CHANGES
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedStatus, sortKey, sortDirection]);
 
   function openManualForm() {
     setShowAddDropdown(false);
@@ -557,10 +586,32 @@ export default function MedicineLogPage() {
   );
 
   // TOTAL REMAINING STOCK ACROSS ALL MEDICINE BATCHES
-  const totalInStock = medicineRows.reduce(
-    (sum, record) => sum + record.details.availableStock,
-    0
+  // REGISTERED MEDICINES
+  // Count all dictionary medicines plus unique custom medicines.
+  const dictionaryMedicineNames = new Set(
+    MEDICINE_DICTIONARY.map((name) => name.trim().toLowerCase())
   );
+
+  const registeredMedicineNames = new Set([
+    ...dictionaryMedicineNames,
+    ...medicineRows
+      .map((record) => record.name.trim().toLowerCase())
+      .filter((name) => name !== ""),
+  ]);
+
+  const registeredMedicinesCount = registeredMedicineNames.size;
+
+  // IN STOCK
+  // Count unique registered medicines with available stock.
+  // Multiple batches of the same medicine count only once.
+  const inStockMedicineNames = new Set(
+    medicineRows
+      .filter((record) => record.details.availableStock > 0)
+      .map((record) => record.name.trim().toLowerCase())
+      .filter((name) => name !== "")
+  );
+
+  const inStockMedicinesCount = inStockMedicineNames.size;
 
   const lowStockRecords = batchRows.filter((batch) => {
     const days = getDaysUntil(batch.expirationDate);
@@ -598,7 +649,7 @@ export default function MedicineLogPage() {
     )
   );
 
-  // SEARCH AND FILTERS ARE APPLIED BEFORE SORTING
+  // SEARCH AND STATUS FILTER ARE APPLIED BEFORE SORTING
   const filteredRecords = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
@@ -606,10 +657,6 @@ export default function MedicineLogPage() {
       const matchesSearch =
         !normalizedSearch ||
         batch.name.toLowerCase().includes(normalizedSearch);
-
-      const matchesMedicine =
-        selectedMedicine === "all" ||
-        batch.name === selectedMedicine;
 
       const batchStatus = getBatchStatus(batch).label;
 
@@ -619,7 +666,7 @@ export default function MedicineLogPage() {
           ? batchStatus.startsWith("Expires in ")
           : batchStatus === selectedStatus);
 
-      return matchesSearch && matchesMedicine && matchesStatus;
+      return matchesSearch && matchesStatus;
     });
 
     if (!sortKey) return filtered;
@@ -640,11 +687,135 @@ export default function MedicineLogPage() {
   }, [
     batchRows,
     search,
-    selectedMedicine,
     selectedStatus,
     sortKey,
     sortDirection,
   ]);
+
+  // PAGINATION VALUES
+  const totalPages = Math.ceil(
+    filteredRecords.length / ITEMS_PER_PAGE
+  );
+
+  const paginatedRecords = filteredRecords.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const startRecord =
+    filteredRecords.length === 0
+      ? 0
+      : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+
+  const endRecord = Math.min(
+    currentPage * ITEMS_PER_PAGE,
+    filteredRecords.length
+  );
+
+  // EXPORT CURRENTLY FILTERED MEDICINE INVENTORY TO EXCEL
+  // Exports all filtered records, not only the current page.
+  function handleExportExcel() {
+    const exportData = filteredRecords.map((batch) => ({
+      "Stock ID": batch.stockNumber,
+      Medicine: batch.name,
+      "Date In": formatDate(batch.dateIn),
+      "Expiration Date": formatDate(batch.expirationDate),
+      "Total In": batch.totalIn,
+      "Total Out": batch.totalOut,
+      "On Hand": batch.remaining,
+      Status: getBatchStatus(batch).label,
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(exportData);
+
+    worksheet["!cols"] = [
+      { wch: 14 },
+      { wch: 25 },
+      { wch: 15 },
+      { wch: 18 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 20 },
+    ];
+
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+      workbook,
+      worksheet,
+      "Medicine Inventory"
+    );
+
+    XLSX.writeFile(
+      workbook,
+      `Medicine_Inventory_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
+
+    setShowExportDropdown(false);
+  }
+
+  // EXPORT CURRENTLY FILTERED MEDICINE INVENTORY TO PDF
+  // Exports all filtered records, not only the current page.
+  function handleExportPDF() {
+    const doc = new jsPDF({
+      orientation: "landscape",
+      unit: "mm",
+      format: "a4",
+    });
+
+    const tableRows = filteredRecords.map((batch) => [
+      batch.stockNumber,
+      batch.name,
+      formatDate(batch.dateIn),
+      formatDate(batch.expirationDate),
+      batch.totalIn,
+      batch.totalOut,
+      batch.remaining,
+      getBatchStatus(batch).label,
+    ]);
+
+    doc.setFontSize(16);
+    doc.text("Medicine Inventory", 14, 15);
+
+    doc.setFontSize(9);
+    doc.text(
+      `Generated: ${new Date().toLocaleDateString()}`,
+      14,
+      22
+    );
+
+    autoTable(doc, {
+      startY: 28,
+      head: [[
+        "Stock ID",
+        "Medicine",
+        "Date In",
+        "Expiration Date",
+        "Total In",
+        "Total Out",
+        "On Hand",
+        "Status",
+      ]],
+      body: tableRows,
+      theme: "grid",
+      styles: {
+        fontSize: 8,
+        cellPadding: 3,
+        halign: "center",
+      },
+      headStyles: {
+        fontStyle: "bold",
+        halign: "center",
+      },
+    });
+
+    doc.save(
+      `Medicine_Inventory_${new Date().toISOString().slice(0, 10)}.pdf`
+    );
+
+    setShowExportDropdown(false);
+  }
 
   function handleSort(key: SortKey) {
     if (sortKey === key) {
@@ -664,7 +835,7 @@ export default function MedicineLogPage() {
       <button
         type="button"
         onClick={() => handleSort(key)}
-        className="inline-flex items-center gap-1.5 whitespace-nowrap text-left text-xs font-bold uppercase tracking-[0.06em] transition hover:text-[#1E4FD8] dark:hover:text-blue-400"
+        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-center text-xs font-bold uppercase tracking-[0.06em] transition hover:text-[#1E4FD8] dark:hover:text-blue-400"
         aria-label={`Sort by ${label} ${
           isActive && sortDirection === "asc"
             ? "descending"
@@ -692,6 +863,8 @@ export default function MedicineLogPage() {
       expirationDate: "",
       totalIn: "",
     });
+
+    setOtherMedicineName("");
   }
 
   async function handleAddRecord(
@@ -699,8 +872,17 @@ export default function MedicineLogPage() {
   ) {
     e.preventDefault();
 
-    if (!formData.name) {
-      setError("Please select a medicine.");
+    const medicineName =
+      formData.name === "Others"
+        ? otherMedicineName.trim()
+        : formData.name;
+
+    if (!medicineName) {
+      setError(
+        formData.name === "Others"
+          ? "Please enter the medicine name."
+          : "Please select a medicine."
+      );
       return;
     }
 
@@ -730,7 +912,8 @@ export default function MedicineLogPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          name: formData.name,
+          name: medicineName,
+          isOtherMedicine: formData.name === "Others",
           dateIn: formData.dateIn,
           expirationDate: formData.expirationDate,
           totalIn,
@@ -749,6 +932,8 @@ export default function MedicineLogPage() {
       setShowForm(false);
 
       await loadRecords();
+
+      setSaveSuccess("Medicine record saved successfully.");
     } catch (err) {
       console.error("Save medicine delivery error:", err);
 
@@ -767,10 +952,6 @@ export default function MedicineLogPage() {
 
   const modalLabelClass =
     "mb-2 block text-sm font-medium text-[#475569] dark:text-gray-300";
-
-  // SAME FONT STYLE AS THE OTHER TABLE HEADERS
-  const headerSelectClass =
-    "max-w-[150px] cursor-pointer rounded-md border border-transparent bg-transparent py-1 pr-5 text-xs font-bold uppercase tracking-[0.06em] text-[#475569] outline-none transition hover:border-[#CBD5E1] focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC] dark:text-gray-300 dark:hover:border-gray-600";
 
   if (isInitialLoading) {
     return <LoadingScreen />;
@@ -808,7 +989,7 @@ export default function MedicineLogPage() {
               </p>
             </div>
 
-            {/* SEARCH AND ADD DROPDOWN */}
+            {/* SEARCH, EXPORT, AND ADD DROPDOWNS */}
             <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto lg:justify-end">
               <div
                 className="relative w-full sm:max-w-[280px] lg:w-[280px]"
@@ -836,6 +1017,61 @@ export default function MedicineLogPage() {
                   placeholder="Search medicine..."
                   className="h-11 w-full rounded-lg border border-[#C5D5E8] bg-white py-2 pl-9 pr-3 text-sm text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC] dark:border-gray-700 dark:bg-gray-900 dark:text-white"
                 />
+              </div>
+
+              {/* EXPORT DROPDOWN */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={showExportDropdown}
+                  disabled={filteredRecords.length === 0}
+                  onClick={() =>
+                    setShowExportDropdown((current) => !current)
+                  }
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#C5D5E8] bg-white px-4 text-sm font-semibold text-[#1E4FD8] transition hover:bg-[#F7F9FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-blue-400 dark:hover:bg-gray-800 sm:w-auto"
+                >
+                  Export
+                  <ChevronDown
+                    size={16}
+                    className={`transition-transform ${
+                      showExportDropdown ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {showExportDropdown && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 z-40 mt-2 w-full min-w-[170px] overflow-hidden rounded-lg border border-[#E3EBF5] bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleExportExcel}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-[#334155] transition hover:bg-[#F1F5F9] dark:text-gray-200 dark:hover:bg-gray-800"
+                    >
+                      <FileSpreadsheet
+                        size={17}
+                        className="text-[#1B6B3D] dark:text-green-400"
+                      />
+                      Export as Excel
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleExportPDF}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-[#334155] transition hover:bg-[#F1F5F9] dark:text-gray-200 dark:hover:bg-gray-800"
+                    >
+                      <FileText
+                        size={17}
+                        className="text-[#B42318] dark:text-red-400"
+                      />
+                      Export as PDF
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* ADD DROPDOWN */}
@@ -934,7 +1170,7 @@ export default function MedicineLogPage() {
                 Registered Medicines
               </p>
               <p className="mt-2 text-[30px] font-extrabold leading-tight text-[#0F2F8F] dark:text-blue-400">
-                {isLoading ? "—" : medicineRows.length}
+                {isLoading ? "—" : registeredMedicinesCount.toLocaleString()}
               </p>
             </div>
 
@@ -943,7 +1179,7 @@ export default function MedicineLogPage() {
                 In Stock
               </p>
               <p className="mt-2 text-[30px] font-extrabold leading-tight text-[#1B6B3D] dark:text-green-400">
-                {isLoading ? "—" : totalInStock.toLocaleString()}
+                {isLoading ? "—" : inStockMedicinesCount.toLocaleString()}
               </p>
             </div>
 
@@ -966,94 +1202,91 @@ export default function MedicineLogPage() {
             </div>
           </section>
 
-          {/* RESTOCK ALERT */}
-          {!isLoading && lowStockRecords.length > 0 && (
-            <div className="rounded-xl border border-[#E8C4C0] bg-[#FDF3F2] px-4 py-3.5 text-sm leading-relaxed text-[#7A1F16] dark:border-red-900 dark:bg-red-950/20 dark:text-red-300">
-              <strong>Restock alert:</strong>{" "}
-              {lowStockRecords
-                .map(
-                  (batch) =>
-                    `${batch.name} (${batch.remaining} remaining)`
-                )
-                .join(", ")}{" "}
-              {lowStockRecords.length === 1 ? "has" : "have"}{" "}
-              a batch at or below the restock level of{" "}
-              {LOW_STOCK_THRESHOLD} units.
-            </div>
-          )}
+          {/* RESTOCK ALERT REMOVED */}
 
           {/* MEDICINE INVENTORY TABLE */}
           <section className="overflow-hidden rounded-xl border border-[#E3EBF5] bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[1050px] border-collapse text-center text-sm">
                 <thead>
                   <tr className="bg-[#F7F9FC] text-[#475569] dark:bg-gray-800/70 dark:text-gray-400">
-                    {/* STOCK NUMBER */}
-                    <th className="whitespace-nowrap px-5 py-3.5 text-left text-xs font-bold uppercase tracking-[0.06em]">
-                      Stock No.
+                    {/* STOCK ID */}
+                    <th className="whitespace-nowrap px-5 py-3.5 text-center">
+                      <button
+                        type="button"
+                        disabled
+                        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-center text-xs font-bold uppercase tracking-[0.06em] text-inherit"
+                      >
+                        Stock ID
+                      </button>
                     </th>
 
-                    {/* MEDICINE FILTER */}
-                    <th className="whitespace-nowrap px-2 py-3.5 text-left">
-                      <select
-                        aria-label="Filter by medicine"
-                        value={selectedMedicine}
-                        onChange={(e) =>
-                          setSelectedMedicine(e.target.value)
-                        }
-                        className={headerSelectClass}
+                    {/* MEDICINE */}
+                    <th className="whitespace-nowrap px-2 py-3.5 text-center">
+                      <button
+                        type="button"
+                        disabled
+                        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-center text-xs font-bold uppercase tracking-[0.06em] text-inherit"
                       >
-                        <option value="all">Medicine</option>
-                        {MEDICINE_DICTIONARY.map((medicine) => (
-                          <option key={medicine} value={medicine}>
-                            {medicine}
-                          </option>
-                        ))}
-                      </select>
+                        Medicine
+                      </button>
                     </th>
 
                     {/* DATE IN SORT */}
-                    <th className="whitespace-nowrap px-2 py-3.5 text-left">
+                    <th className="whitespace-nowrap px-2 py-3.5 text-center">
                       {renderSortHeader("Date In", "dateIn")}
                     </th>
 
                     {/* EXPIRATION DATE SORT */}
-                    <th className="whitespace-nowrap px-2 py-3.5 text-left">
+                    <th className="whitespace-nowrap px-2 py-3.5 text-center">
                       {renderSortHeader("Exp. Date", "expirationDate")}
                     </th>
 
                     {/* TOTAL IN SORT */}
-                    <th className="whitespace-nowrap px-2 py-3.5 text-right">
+                    <th className="whitespace-nowrap px-2 py-3.5 text-center">
                       {renderSortHeader("Total In", "totalIn")}
                     </th>
 
                     {/* TOTAL OUT SORT */}
-                    <th className="whitespace-nowrap px-2 py-3.5 text-right">
+                    <th className="whitespace-nowrap px-2 py-3.5 text-center">
                       {renderSortHeader("Total Out", "totalOut")}
                     </th>
 
                     {/* ON HAND SORT */}
-                    <th className="whitespace-nowrap px-2 py-3.5 text-right">
+                    <th className="whitespace-nowrap px-2 py-3.5 text-center">
                       {renderSortHeader("On Hand", "remaining")}
                     </th>
 
                     {/* STATUS FILTER */}
-                    <th className="whitespace-nowrap px-5 py-3.5 text-left">
-                      <select
-                        aria-label="Filter by status"
-                        value={selectedStatus}
-                        onChange={(e) =>
-                          setSelectedStatus(e.target.value)
-                        }
-                        className={headerSelectClass}
-                      >
-                        <option value="all">Status</option>
-                        {statusOptions.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
-                          </option>
-                        ))}
-                      </select>
+                    <th className="whitespace-nowrap px-5 py-3.5 text-center">
+                      <div className="relative inline-flex items-center justify-center gap-1">
+                        <button
+                          type="button"
+                          disabled
+                          className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-center text-xs font-bold uppercase tracking-[0.06em] text-inherit"
+                        >
+                          Status
+                        </button>
+
+                        <ChevronDown
+                          size={14}
+                          className="shrink-0 text-[#475569] dark:text-gray-300"
+                        />
+
+                        <select
+                          aria-label="Filter by status"
+                          value={selectedStatus}
+                          onChange={(e) => setSelectedStatus(e.target.value)}
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        >
+                          <option value="all">Status</option>
+                          {statusOptions.map((status) => (
+                            <option key={status} value={status}>
+                              {status}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </th>
                   </tr>
                 </thead>
@@ -1069,7 +1302,7 @@ export default function MedicineLogPage() {
                       </td>
                     </tr>
                   ) : filteredRecords.length > 0 ? (
-                    filteredRecords.map((batch) => {
+                    paginatedRecords.map((batch) => {
                       const status = getBatchStatus(batch);
 
                       return (
@@ -1093,15 +1326,15 @@ export default function MedicineLogPage() {
                             {formatDate(batch.expirationDate)}
                           </td>
 
-                          <td className="px-2 py-3.5 text-right text-sm text-[#475569] dark:text-gray-300">
+                          <td className="px-2 py-3.5 text-center text-sm text-[#475569] dark:text-gray-300">
                             {batch.totalIn}
                           </td>
 
-                          <td className="px-2 py-3.5 text-right text-sm text-[#475569] dark:text-gray-300">
+                          <td className="px-2 py-3.5 text-center text-sm text-[#475569] dark:text-gray-300">
                             {batch.totalOut}
                           </td>
 
-                          <td className="px-2 py-3.5 text-right text-sm font-extrabold text-[#0F172A] dark:text-white">
+                          <td className="px-2 py-3.5 text-center text-sm font-extrabold text-[#0F172A] dark:text-white">
                             {batch.remaining}
                           </td>
 
@@ -1123,17 +1356,13 @@ export default function MedicineLogPage() {
                         </div>
 
                         <h3 className="mt-4 text-sm font-bold text-[#0F172A] dark:text-white">
-                          {search ||
-                          selectedMedicine !== "all" ||
-                          selectedStatus !== "all"
+                          {search || selectedStatus !== "all"
                             ? "No matching medicine batches found"
                             : "No medicines yet"}
                         </h3>
 
                         <p className="mt-1 text-sm text-[#64748B] dark:text-gray-400">
-                          {search ||
-                          selectedMedicine !== "all" ||
-                          selectedStatus !== "all"
+                          {search || selectedStatus !== "all"
                             ? "Try changing your search or filters."
                             : "Add a medicine delivery to get started."}
                         </p>
@@ -1144,10 +1373,43 @@ export default function MedicineLogPage() {
               </table>
             </div>
 
-            {/* TABLE FOOTER */}
+            {/* PAGINATION FOOTER */}
             {!isLoading && (
-              <div className="border-t border-[#EDF1F6] px-5 py-3 text-right text-[13px] text-[#64748B] dark:border-gray-800 dark:text-gray-400">
-                {filteredRecords.length} of {batchRows.length} batches
+              <div className="flex flex-col gap-3 border-t border-[#EDF1F6] px-5 py-4 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-[13px] text-[#64748B] dark:text-gray-400">
+                  Showing {startRecord}–{endRecord} of{" "}
+                  {filteredRecords.length} batches
+                </p>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((page) => Math.max(1, page - 1))
+                    }
+                    disabled={currentPage === 1 || totalPages === 0}
+                    className="rounded-lg border border-[#CBD5E1] px-4 py-2 text-sm font-semibold text-[#475569] transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                  >
+                    Previous
+                  </button>
+
+                  <span className="px-2 text-sm font-medium text-[#475569] dark:text-gray-300">
+                    Page {totalPages === 0 ? 0 : currentPage} of {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((page) =>
+                        Math.min(totalPages, page + 1)
+                      )
+                    }
+                    disabled={currentPage >= totalPages}
+                    className="rounded-lg border border-[#CBD5E1] px-4 py-2 text-sm font-semibold text-[#475569] transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
             )}
           </section>
@@ -1187,12 +1449,14 @@ export default function MedicineLogPage() {
                 <select
                   required
                   value={formData.name}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setFormData({
                       ...formData,
                       name: e.target.value,
-                    })
-                  }
+                    });
+
+                    setOtherMedicineName("");
+                  }}
                   className={inputClass}
                 >
                   <option value="">Select medicine</option>
@@ -1201,8 +1465,27 @@ export default function MedicineLogPage() {
                       {medicine}
                     </option>
                   ))}
+                  <option value="Others">Others</option>
                 </select>
               </div>
+
+              {formData.name === "Others" && (
+                <div className="mt-3">
+                  <label className={modalLabelClass}>
+                    Other Medicine Name
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={otherMedicineName}
+                    onChange={(e) =>
+                      setOtherMedicineName(e.target.value)
+                    }
+                    placeholder="Enter medicine name"
+                    className={inputClass}
+                  />
+                </div>
+              )}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -1577,6 +1860,26 @@ export default function MedicineLogPage() {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUCCESS POPUP */}
+      {saveSuccess && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-8 text-center shadow-2xl dark:bg-gray-900">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
+              <CheckCircle2
+                size={36}
+                className="text-green-600 dark:text-green-400"
+              />
+            </div>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+              Success!
+            </h2>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+              {saveSuccess}
+            </p>
           </div>
         </div>
       )}

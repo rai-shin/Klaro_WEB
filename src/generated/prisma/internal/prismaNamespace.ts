@@ -1656,7 +1656,10 @@ export type ActivityLogScalarFieldEnum = (typeof ActivityLogScalarFieldEnum)[key
 
 export const PatientScalarFieldEnum = {
   id: 'id',
+  patientCode: 'patientCode',
   studentId: 'studentId',
+  patientType: 'patientType',
+  otherPatientType: 'otherPatientType',
   firstName: 'firstName',
   middleName: 'middleName',
   lastName: 'lastName',
@@ -1699,6 +1702,8 @@ export type ClinicRecordScalarFieldEnum = (typeof ClinicRecordScalarFieldEnum)[k
 export const VisitationLogScalarFieldEnum = {
   id: 'id',
   patientId: 'patientId',
+  patientType: 'patientType',
+  otherPatientType: 'otherPatientType',
   visitorName: 'visitorName',
   visitDate: 'visitDate',
   timeIn: 'timeIn',
@@ -1710,6 +1715,7 @@ export const VisitationLogScalarFieldEnum = {
   adviserInformed: 'adviserInformed',
   adviserName: 'adviserName',
   guardianInformed: 'guardianInformed',
+  guardianName: 'guardianName',
   finalEvaluation: 'finalEvaluation',
   timeOut: 'timeOut',
   nod: 'nod',
@@ -1794,6 +1800,7 @@ export const OCRResultScalarFieldEnum = {
   documentId: 'documentId',
   originalText: 'originalText',
   correctedText: 'correctedText',
+  structuredRecord: 'structuredRecord',
   confidence: 'confidence',
   status: 'status',
   processingMethod: 'processingMethod',
@@ -1829,6 +1836,14 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
 export const QueryMode = {
   default: 'default',
   insensitive: 'insensitive'
@@ -1843,6 +1858,15 @@ export const NullsOrder = {
 } as const
 
 export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 
 
 
@@ -1929,6 +1953,20 @@ export type ListEnumActivityTypeFieldRefInput<$PrismaModel> = FieldRefInputType<
 
 
 /**
+ * Reference to a field of type 'OtherPatientType'
+ */
+export type EnumOtherPatientTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'OtherPatientType'>
+    
+
+
+/**
+ * Reference to a field of type 'OtherPatientType[]'
+ */
+export type ListEnumOtherPatientTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'OtherPatientType[]'>
+    
+
+
+/**
  * Reference to a field of type 'MedicineTransactionType'
  */
 export type EnumMedicineTransactionTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MedicineTransactionType'>
@@ -1939,6 +1977,20 @@ export type EnumMedicineTransactionTypeFieldRefInput<$PrismaModel> = FieldRefInp
  * Reference to a field of type 'MedicineTransactionType[]'
  */
 export type ListEnumMedicineTransactionTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MedicineTransactionType[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+    
+
+
+/**
+ * Reference to a field of type 'QueryMode'
+ */
+export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
     
 
 

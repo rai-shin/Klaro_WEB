@@ -38,7 +38,10 @@ export type PatientSumAggregateOutputType = {
 
 export type PatientMinAggregateOutputType = {
   id: number | null
+  patientCode: string | null
   studentId: string | null
+  patientType: string | null
+  otherPatientType: $Enums.OtherPatientType | null
   firstName: string | null
   middleName: string | null
   lastName: string | null
@@ -58,7 +61,10 @@ export type PatientMinAggregateOutputType = {
 
 export type PatientMaxAggregateOutputType = {
   id: number | null
+  patientCode: string | null
   studentId: string | null
+  patientType: string | null
+  otherPatientType: $Enums.OtherPatientType | null
   firstName: string | null
   middleName: string | null
   lastName: string | null
@@ -78,7 +84,10 @@ export type PatientMaxAggregateOutputType = {
 
 export type PatientCountAggregateOutputType = {
   id: number
+  patientCode: number
   studentId: number
+  patientType: number
+  otherPatientType: number
   firstName: number
   middleName: number
   lastName: number
@@ -110,7 +119,10 @@ export type PatientSumAggregateInputType = {
 
 export type PatientMinAggregateInputType = {
   id?: true
+  patientCode?: true
   studentId?: true
+  patientType?: true
+  otherPatientType?: true
   firstName?: true
   middleName?: true
   lastName?: true
@@ -130,7 +142,10 @@ export type PatientMinAggregateInputType = {
 
 export type PatientMaxAggregateInputType = {
   id?: true
+  patientCode?: true
   studentId?: true
+  patientType?: true
+  otherPatientType?: true
   firstName?: true
   middleName?: true
   lastName?: true
@@ -150,7 +165,10 @@ export type PatientMaxAggregateInputType = {
 
 export type PatientCountAggregateInputType = {
   id?: true
+  patientCode?: true
   studentId?: true
+  patientType?: true
+  otherPatientType?: true
   firstName?: true
   middleName?: true
   lastName?: true
@@ -257,7 +275,10 @@ export type PatientGroupByArgs<ExtArgs extends runtime.Types.Extensions.Internal
 
 export type PatientGroupByOutputType = {
   id: number
-  studentId: string
+  patientCode: string
+  studentId: string | null
+  patientType: string
+  otherPatientType: $Enums.OtherPatientType | null
   firstName: string
   middleName: string | null
   lastName: string
@@ -300,7 +321,10 @@ export type PatientWhereInput = {
   OR?: Prisma.PatientWhereInput[]
   NOT?: Prisma.PatientWhereInput | Prisma.PatientWhereInput[]
   id?: Prisma.IntFilter<"Patient"> | number
-  studentId?: Prisma.StringFilter<"Patient"> | string
+  patientCode?: Prisma.StringFilter<"Patient"> | string
+  studentId?: Prisma.StringNullableFilter<"Patient"> | string | null
+  patientType?: Prisma.StringFilter<"Patient"> | string
+  otherPatientType?: Prisma.EnumOtherPatientTypeNullableFilter<"Patient"> | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFilter<"Patient"> | string
   middleName?: Prisma.StringNullableFilter<"Patient"> | string | null
   lastName?: Prisma.StringFilter<"Patient"> | string
@@ -323,7 +347,10 @@ export type PatientWhereInput = {
 
 export type PatientOrderByWithRelationInput = {
   id?: Prisma.SortOrder
-  studentId?: Prisma.SortOrder
+  patientCode?: Prisma.SortOrder
+  studentId?: Prisma.SortOrderInput | Prisma.SortOrder
+  patientType?: Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrderInput | Prisma.SortOrder
   firstName?: Prisma.SortOrder
   middleName?: Prisma.SortOrderInput | Prisma.SortOrder
   lastName?: Prisma.SortOrder
@@ -346,10 +373,13 @@ export type PatientOrderByWithRelationInput = {
 
 export type PatientWhereUniqueInput = Prisma.AtLeast<{
   id?: number
+  patientCode?: string
   studentId?: string
   AND?: Prisma.PatientWhereInput | Prisma.PatientWhereInput[]
   OR?: Prisma.PatientWhereInput[]
   NOT?: Prisma.PatientWhereInput | Prisma.PatientWhereInput[]
+  patientType?: Prisma.StringFilter<"Patient"> | string
+  otherPatientType?: Prisma.EnumOtherPatientTypeNullableFilter<"Patient"> | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFilter<"Patient"> | string
   middleName?: Prisma.StringNullableFilter<"Patient"> | string | null
   lastName?: Prisma.StringFilter<"Patient"> | string
@@ -368,11 +398,14 @@ export type PatientWhereUniqueInput = Prisma.AtLeast<{
   clinicRecords?: Prisma.ClinicRecordListRelationFilter
   documents?: Prisma.DocumentListRelationFilter
   visitationLogs?: Prisma.VisitationLogListRelationFilter
-}, "id" | "studentId">
+}, "id" | "patientCode" | "studentId">
 
 export type PatientOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
-  studentId?: Prisma.SortOrder
+  patientCode?: Prisma.SortOrder
+  studentId?: Prisma.SortOrderInput | Prisma.SortOrder
+  patientType?: Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrderInput | Prisma.SortOrder
   firstName?: Prisma.SortOrder
   middleName?: Prisma.SortOrderInput | Prisma.SortOrder
   lastName?: Prisma.SortOrder
@@ -400,7 +433,10 @@ export type PatientScalarWhereWithAggregatesInput = {
   OR?: Prisma.PatientScalarWhereWithAggregatesInput[]
   NOT?: Prisma.PatientScalarWhereWithAggregatesInput | Prisma.PatientScalarWhereWithAggregatesInput[]
   id?: Prisma.IntWithAggregatesFilter<"Patient"> | number
-  studentId?: Prisma.StringWithAggregatesFilter<"Patient"> | string
+  patientCode?: Prisma.StringWithAggregatesFilter<"Patient"> | string
+  studentId?: Prisma.StringNullableWithAggregatesFilter<"Patient"> | string | null
+  patientType?: Prisma.StringWithAggregatesFilter<"Patient"> | string
+  otherPatientType?: Prisma.EnumOtherPatientTypeNullableWithAggregatesFilter<"Patient"> | $Enums.OtherPatientType | null
   firstName?: Prisma.StringWithAggregatesFilter<"Patient"> | string
   middleName?: Prisma.StringNullableWithAggregatesFilter<"Patient"> | string | null
   lastName?: Prisma.StringWithAggregatesFilter<"Patient"> | string
@@ -419,7 +455,10 @@ export type PatientScalarWhereWithAggregatesInput = {
 }
 
 export type PatientCreateInput = {
-  studentId: string
+  patientCode?: string
+  studentId?: string | null
+  patientType?: string
+  otherPatientType?: $Enums.OtherPatientType | null
   firstName: string
   middleName?: string | null
   lastName: string
@@ -442,7 +481,10 @@ export type PatientCreateInput = {
 
 export type PatientUncheckedCreateInput = {
   id?: number
-  studentId: string
+  patientCode?: string
+  studentId?: string | null
+  patientType?: string
+  otherPatientType?: $Enums.OtherPatientType | null
   firstName: string
   middleName?: string | null
   lastName: string
@@ -464,7 +506,10 @@ export type PatientUncheckedCreateInput = {
 }
 
 export type PatientUpdateInput = {
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -487,7 +532,10 @@ export type PatientUpdateInput = {
 
 export type PatientUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -510,7 +558,10 @@ export type PatientUncheckedUpdateInput = {
 
 export type PatientCreateManyInput = {
   id?: number
-  studentId: string
+  patientCode?: string
+  studentId?: string | null
+  patientType?: string
+  otherPatientType?: $Enums.OtherPatientType | null
   firstName: string
   middleName?: string | null
   lastName: string
@@ -529,7 +580,10 @@ export type PatientCreateManyInput = {
 }
 
 export type PatientUpdateManyMutationInput = {
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -549,7 +603,10 @@ export type PatientUpdateManyMutationInput = {
 
 export type PatientUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -569,7 +626,10 @@ export type PatientUncheckedUpdateManyInput = {
 
 export type PatientCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  patientCode?: Prisma.SortOrder
   studentId?: Prisma.SortOrder
+  patientType?: Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrder
   firstName?: Prisma.SortOrder
   middleName?: Prisma.SortOrder
   lastName?: Prisma.SortOrder
@@ -594,7 +654,10 @@ export type PatientAvgOrderByAggregateInput = {
 
 export type PatientMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  patientCode?: Prisma.SortOrder
   studentId?: Prisma.SortOrder
+  patientType?: Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrder
   firstName?: Prisma.SortOrder
   middleName?: Prisma.SortOrder
   lastName?: Prisma.SortOrder
@@ -614,7 +677,10 @@ export type PatientMaxOrderByAggregateInput = {
 
 export type PatientMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  patientCode?: Prisma.SortOrder
   studentId?: Prisma.SortOrder
+  patientType?: Prisma.SortOrder
+  otherPatientType?: Prisma.SortOrder
   firstName?: Prisma.SortOrder
   middleName?: Prisma.SortOrder
   lastName?: Prisma.SortOrder
@@ -645,6 +711,10 @@ export type PatientScalarRelationFilter = {
 export type PatientNullableScalarRelationFilter = {
   is?: Prisma.PatientWhereInput | null
   isNot?: Prisma.PatientWhereInput | null
+}
+
+export type NullableEnumOtherPatientTypeFieldUpdateOperationsInput = {
+  set?: $Enums.OtherPatientType | null
 }
 
 export type NullableIntFieldUpdateOperationsInput = {
@@ -702,7 +772,10 @@ export type PatientUpdateOneWithoutDocumentsNestedInput = {
 }
 
 export type PatientCreateWithoutClinicRecordsInput = {
-  studentId: string
+  patientCode?: string
+  studentId?: string | null
+  patientType?: string
+  otherPatientType?: $Enums.OtherPatientType | null
   firstName: string
   middleName?: string | null
   lastName: string
@@ -724,7 +797,10 @@ export type PatientCreateWithoutClinicRecordsInput = {
 
 export type PatientUncheckedCreateWithoutClinicRecordsInput = {
   id?: number
-  studentId: string
+  patientCode?: string
+  studentId?: string | null
+  patientType?: string
+  otherPatientType?: $Enums.OtherPatientType | null
   firstName: string
   middleName?: string | null
   lastName: string
@@ -761,7 +837,10 @@ export type PatientUpdateToOneWithWhereWithoutClinicRecordsInput = {
 }
 
 export type PatientUpdateWithoutClinicRecordsInput = {
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -783,7 +862,10 @@ export type PatientUpdateWithoutClinicRecordsInput = {
 
 export type PatientUncheckedUpdateWithoutClinicRecordsInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -804,7 +886,10 @@ export type PatientUncheckedUpdateWithoutClinicRecordsInput = {
 }
 
 export type PatientCreateWithoutVisitationLogsInput = {
-  studentId: string
+  patientCode?: string
+  studentId?: string | null
+  patientType?: string
+  otherPatientType?: $Enums.OtherPatientType | null
   firstName: string
   middleName?: string | null
   lastName: string
@@ -826,7 +911,10 @@ export type PatientCreateWithoutVisitationLogsInput = {
 
 export type PatientUncheckedCreateWithoutVisitationLogsInput = {
   id?: number
-  studentId: string
+  patientCode?: string
+  studentId?: string | null
+  patientType?: string
+  otherPatientType?: $Enums.OtherPatientType | null
   firstName: string
   middleName?: string | null
   lastName: string
@@ -863,7 +951,10 @@ export type PatientUpdateToOneWithWhereWithoutVisitationLogsInput = {
 }
 
 export type PatientUpdateWithoutVisitationLogsInput = {
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -885,7 +976,10 @@ export type PatientUpdateWithoutVisitationLogsInput = {
 
 export type PatientUncheckedUpdateWithoutVisitationLogsInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -906,7 +1000,10 @@ export type PatientUncheckedUpdateWithoutVisitationLogsInput = {
 }
 
 export type PatientCreateWithoutDocumentsInput = {
-  studentId: string
+  patientCode?: string
+  studentId?: string | null
+  patientType?: string
+  otherPatientType?: $Enums.OtherPatientType | null
   firstName: string
   middleName?: string | null
   lastName: string
@@ -928,7 +1025,10 @@ export type PatientCreateWithoutDocumentsInput = {
 
 export type PatientUncheckedCreateWithoutDocumentsInput = {
   id?: number
-  studentId: string
+  patientCode?: string
+  studentId?: string | null
+  patientType?: string
+  otherPatientType?: $Enums.OtherPatientType | null
   firstName: string
   middleName?: string | null
   lastName: string
@@ -965,7 +1065,10 @@ export type PatientUpdateToOneWithWhereWithoutDocumentsInput = {
 }
 
 export type PatientUpdateWithoutDocumentsInput = {
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -987,7 +1090,10 @@ export type PatientUpdateWithoutDocumentsInput = {
 
 export type PatientUncheckedUpdateWithoutDocumentsInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  studentId?: Prisma.StringFieldUpdateOperationsInput | string
+  patientCode?: Prisma.StringFieldUpdateOperationsInput | string
+  studentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  patientType?: Prisma.StringFieldUpdateOperationsInput | string
+  otherPatientType?: Prisma.NullableEnumOtherPatientTypeFieldUpdateOperationsInput | $Enums.OtherPatientType | null
   firstName?: Prisma.StringFieldUpdateOperationsInput | string
   middleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1058,7 +1164,10 @@ export type PatientCountOutputTypeCountVisitationLogsArgs<ExtArgs extends runtim
 
 export type PatientSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  patientCode?: boolean
   studentId?: boolean
+  patientType?: boolean
+  otherPatientType?: boolean
   firstName?: boolean
   middleName?: boolean
   lastName?: boolean
@@ -1082,7 +1191,10 @@ export type PatientSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
 
 export type PatientSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  patientCode?: boolean
   studentId?: boolean
+  patientType?: boolean
+  otherPatientType?: boolean
   firstName?: boolean
   middleName?: boolean
   lastName?: boolean
@@ -1102,7 +1214,10 @@ export type PatientSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
 
 export type PatientSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  patientCode?: boolean
   studentId?: boolean
+  patientType?: boolean
+  otherPatientType?: boolean
   firstName?: boolean
   middleName?: boolean
   lastName?: boolean
@@ -1122,7 +1237,10 @@ export type PatientSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
 
 export type PatientSelectScalar = {
   id?: boolean
+  patientCode?: boolean
   studentId?: boolean
+  patientType?: boolean
+  otherPatientType?: boolean
   firstName?: boolean
   middleName?: boolean
   lastName?: boolean
@@ -1140,7 +1258,7 @@ export type PatientSelectScalar = {
   updatedAt?: boolean
 }
 
-export type PatientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "studentId" | "firstName" | "middleName" | "lastName" | "dateOfBirth" | "age" | "sex" | "grade" | "section" | "contactNumber" | "address" | "program" | "isArchived" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["patient"]>
+export type PatientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "patientCode" | "studentId" | "patientType" | "otherPatientType" | "firstName" | "middleName" | "lastName" | "dateOfBirth" | "age" | "sex" | "grade" | "section" | "contactNumber" | "address" | "program" | "isArchived" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["patient"]>
 export type PatientInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   clinicRecords?: boolean | Prisma.Patient$clinicRecordsArgs<ExtArgs>
   documents?: boolean | Prisma.Patient$documentsArgs<ExtArgs>
@@ -1159,7 +1277,10 @@ export type $PatientPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: number
-    studentId: string
+    patientCode: string
+    studentId: string | null
+    patientType: string
+    otherPatientType: $Enums.OtherPatientType | null
     firstName: string
     middleName: string | null
     lastName: string
@@ -1602,7 +1723,10 @@ export interface Prisma__PatientClient<T, Null = never, ExtArgs extends runtime.
  */
 export interface PatientFieldRefs {
   readonly id: Prisma.FieldRef<"Patient", 'Int'>
+  readonly patientCode: Prisma.FieldRef<"Patient", 'String'>
   readonly studentId: Prisma.FieldRef<"Patient", 'String'>
+  readonly patientType: Prisma.FieldRef<"Patient", 'String'>
+  readonly otherPatientType: Prisma.FieldRef<"Patient", 'OtherPatientType'>
   readonly firstName: Prisma.FieldRef<"Patient", 'String'>
   readonly middleName: Prisma.FieldRef<"Patient", 'String'>
   readonly lastName: Prisma.FieldRef<"Patient", 'String'>

@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -115,6 +116,8 @@ export default function ClinicFolderPage() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [documentType, setDocumentType] = useState("General Document");
   const [uploading, setUploading] = useState(false);
+
+  const [showAddMenu, setShowAddMenu] = useState(false);
 
   const [menuTarget, setMenuTarget] = useState<MenuTarget>(null);
 
@@ -280,6 +283,7 @@ export default function ClinicFolderPage() {
     setCurrentFolderName(folder.name);
     setSearch("");
     setMenuTarget(null);
+    setShowAddMenu(false);
   }
 
   function goBackToParent() {
@@ -287,6 +291,7 @@ export default function ClinicFolderPage() {
     setCurrentFolderName("");
     setSearch("");
     setMenuTarget(null);
+    setShowAddMenu(false);
   }
 
   async function saveFolder() {
@@ -580,25 +585,64 @@ export default function ClinicFolderPage() {
                 />
               </div>
 
+              {/* Root: New Folder | Inside folder: Add dropdown */}
               {!showArchived && (
-                <div className="flex shrink-0 items-center gap-3">
-                  {currentFolderId !== null && (
+                <div className="relative shrink-0">
+                  {currentFolderId === null ? (
                     <button
-                      onClick={() => setShowUploadModal(true)}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+                      onClick={openCreateFolder}
+                      className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/10 transition hover:bg-blue-700 sm:px-5"
                     >
-                      <Upload size={17} />
-                      Upload file
+                      <Plus size={18} />
+                      New Folder
                     </button>
-                  )}
+                  ) : (
+                    <>
+                      <button
+                        onClick={() =>
+                          setShowAddMenu((current) => !current)
+                        }
+                        className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/10 transition hover:bg-blue-700 sm:px-5"
+                        aria-expanded={showAddMenu}
+                        aria-haspopup="true"
+                      >
+                        <Plus size={18} />
+                        Add
+                      </button>
 
-                  <button
-                    onClick={openCreateFolder}
-                    className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/10 transition hover:bg-blue-700 sm:px-5"
-                  >
-                    <Plus size={18} />
-                    New folder
-                  </button>
+                      {showAddMenu && (
+                        <div className="absolute right-0 top-full z-40 mt-2 w-48 rounded-xl border border-gray-100 bg-white p-1.5 shadow-xl dark:border-gray-700 dark:bg-gray-800">
+                          <button
+                            onClick={() => {
+                              setShowAddMenu(false);
+                              openCreateFolder();
+                            }}
+                            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
+                          >
+                            <Folder
+                              size={17}
+                              className="text-[#1E4FD8]"
+                            />
+                            New Folder
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setShowAddMenu(false);
+                              setShowUploadModal(true);
+                            }}
+                            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
+                          >
+                            <Upload
+                              size={17}
+                              className="text-[#1E4FD8]"
+                            />
+                            New File
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -768,211 +812,209 @@ export default function ClinicFolderPage() {
             )}
           </section>
 
-          {/* Files — only shown after opening a folder */}
-          {currentFolderId !== null && (
-            <section className="space-y-3">
-              <div>
-                <h2 className="text-base font-bold text-[#172033] dark:text-white">
-                  Files{" "}
-                  <span className="text-gray-500">
-                    · {filteredDocuments.length}
+          {/* Files — displayed below folders at every level */}
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-base font-bold text-[#172033] dark:text-white">
+                Files{" "}
+                <span className="text-gray-500">
+                  · {filteredDocuments.length}
+                </span>
+              </h2>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-[#E3EBF5] bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+              {loading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2
+                    className="animate-spin text-[#1E4FD8]"
+                    size={24}
+                  />
+                  <span className="ml-3 text-sm text-gray-500">
+                    Loading files...
                   </span>
-                </h2>
-              </div>
+                </div>
+              ) : filteredDocuments.length === 0 ? (
+                <div className="px-5 py-10 text-center">
+                  <FileText size={32} className="mx-auto text-gray-300" />
+                  <p className="mt-3 font-medium text-gray-600 dark:text-gray-300">
+                    No files found
+                  </p>
+                  <p className="mt-1 text-sm text-gray-400">
+                    Upload a document to see it here.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[760px] text-left text-sm">
+                      <thead className="border-b border-[#E3EBF5] bg-[#F7F9FC] text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-800/60 dark:text-gray-400">
+                        <tr>
+                          <th className="px-5 py-4 font-semibold">
+                            File name
+                          </th>
+                          <th className="px-5 py-4 font-semibold">
+                            Document type
+                          </th>
+                          <th className="px-5 py-4 font-semibold">
+                            File size
+                          </th>
+                          <th className="px-5 py-4 font-semibold">
+                            Date uploaded
+                          </th>
+                          <th className="px-5 py-4 text-right font-semibold">
+                            Actions
+                          </th>
+                        </tr>
+                      </thead>
 
-              <div className="overflow-hidden rounded-xl border border-[#E3EBF5] bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
-                {loading ? (
-                  <div className="flex items-center justify-center py-12">
-                    <Loader2
-                      className="animate-spin text-[#1E4FD8]"
-                      size={24}
-                    />
-                    <span className="ml-3 text-sm text-gray-500">
-                      Loading files...
-                    </span>
-                  </div>
-                ) : filteredDocuments.length === 0 ? (
-                  <div className="px-5 py-10 text-center">
-                    <FileText size={32} className="mx-auto text-gray-300" />
-                    <p className="mt-3 font-medium text-gray-600 dark:text-gray-300">
-                      No files found
-                    </p>
-                    <p className="mt-1 text-sm text-gray-400">
-                      Upload a document to this folder to see it here.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[760px] text-left text-sm">
-                        <thead className="border-b border-[#E3EBF5] bg-[#F7F9FC] text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-800/60 dark:text-gray-400">
-                          <tr>
-                            <th className="px-5 py-4 font-semibold">
-                              File name
-                            </th>
-                            <th className="px-5 py-4 font-semibold">
-                              Document type
-                            </th>
-                            <th className="px-5 py-4 font-semibold">
-                              File size
-                            </th>
-                            <th className="px-5 py-4 font-semibold">
-                              Date uploaded
-                            </th>
-                            <th className="px-5 py-4 text-right font-semibold">
-                              Actions
-                            </th>
-                          </tr>
-                        </thead>
+                      <tbody className="divide-y divide-[#E3EBF5] dark:divide-gray-800">
+                        {paginatedDocuments.map((document) => {
+                          const Icon = getFileIcon(document.fileType);
 
-                        <tbody className="divide-y divide-[#E3EBF5] dark:divide-gray-800">
-                          {paginatedDocuments.map((document) => {
-                            const Icon = getFileIcon(document.fileType);
-
-                            return (
-                              <tr
-                                key={document.id}
-                                className="transition hover:bg-[#F7F9FC] dark:hover:bg-gray-800/50"
-                              >
-                                <td className="px-5 py-4">
-                                  <div className="flex items-center gap-3">
-                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E6EFFB] text-[#1E4FD8] dark:bg-blue-950">
-                                      <Icon size={18} />
-                                    </div>
-                                    <div className="min-w-0">
-                                      <p className="max-w-xs truncate font-semibold text-gray-800 dark:text-gray-100">
-                                        {document.fileName}
-                                      </p>
-                                      <p className="text-xs text-gray-400">
-                                        ID: {document.id}
-                                      </p>
-                                    </div>
+                          return (
+                            <tr
+                              key={document.id}
+                              className="transition hover:bg-[#F7F9FC] dark:hover:bg-gray-800/50"
+                            >
+                              <td className="px-5 py-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E6EFFB] text-[#1E4FD8] dark:bg-blue-950">
+                                    <Icon size={18} />
                                   </div>
-                                </td>
-
-                                <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
-                                  {getDocumentType(document)}
-                                </td>
-
-                                <td className="px-5 py-4 text-gray-500 dark:text-gray-400">
-                                  {formatSize(document.fileSize)}
-                                </td>
-
-                                <td className="px-5 py-4 text-gray-500 dark:text-gray-400">
-                                  {formatDate(document.createdAt)}
-                                </td>
-
-                                <td className="px-5 py-4">
-                                  <div className="flex items-center justify-end gap-1">
-                                    <button
-                                      onClick={() => openDocument(document)}
-                                      title="View document"
-                                      className="rounded-lg p-2 text-gray-500 hover:bg-blue-50 hover:text-[#1E4FD8] dark:text-gray-400 dark:hover:bg-blue-950"
-                                    >
-                                      <Eye size={17} />
-                                    </button>
-
-                                    <a
-                                      href={`/api/documents/${document.id}/file`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      title="Open document"
-                                      className="rounded-lg p-2 text-gray-500 hover:bg-blue-50 hover:text-[#1E4FD8] dark:text-gray-400 dark:hover:bg-blue-950"
-                                    >
-                                      <Download size={17} />
-                                    </a>
-
-                                    <button
-                                      ref={
-                                        menuTarget?.type === "document" &&
-                                        menuTarget.id === document.id
-                                          ? documentMenuButtonRef
-                                          : null
-                                      }
-                                      onClick={() =>
-                                        setMenuTarget((current) =>
-                                          current?.type === "document" &&
-                                          current.id === document.id
-                                            ? null
-                                            : {
-                                                type: "document",
-                                                id: document.id,
-                                              }
-                                        )
-                                      }
-                                      title="More actions"
-                                      aria-label="More file actions"
-                                      className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-                                    >
-                                      <MoreVertical size={17} />
-                                    </button>
+                                  <div className="min-w-0">
+                                    <p className="max-w-xs truncate font-semibold text-gray-800 dark:text-gray-100">
+                                      {document.fileName}
+                                    </p>
+                                    <p className="text-xs text-gray-400">
+                                      ID: {document.id}
+                                    </p>
                                   </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
+                                </div>
+                              </td>
+
+                              <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
+                                {getDocumentType(document)}
+                              </td>
+
+                              <td className="px-5 py-4 text-gray-500 dark:text-gray-400">
+                                {formatSize(document.fileSize)}
+                              </td>
+
+                              <td className="px-5 py-4 text-gray-500 dark:text-gray-400">
+                                {formatDate(document.createdAt)}
+                              </td>
+
+                              <td className="px-5 py-4">
+                                <div className="flex items-center justify-end gap-1">
+                                  <button
+                                    onClick={() => openDocument(document)}
+                                    title="View document"
+                                    className="rounded-lg p-2 text-gray-500 hover:bg-blue-50 hover:text-[#1E4FD8] dark:text-gray-400 dark:hover:bg-blue-950"
+                                  >
+                                    <Eye size={17} />
+                                  </button>
+
+                                  <a
+                                    href={`/api/documents/${document.id}/file`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Open document"
+                                    className="rounded-lg p-2 text-gray-500 hover:bg-blue-50 hover:text-[#1E4FD8] dark:text-gray-400 dark:hover:bg-blue-950"
+                                  >
+                                    <Download size={17} />
+                                  </a>
+
+                                  <button
+                                    ref={
+                                      menuTarget?.type === "document" &&
+                                      menuTarget.id === document.id
+                                        ? documentMenuButtonRef
+                                        : null
+                                    }
+                                    onClick={() =>
+                                      setMenuTarget((current) =>
+                                        current?.type === "document" &&
+                                        current.id === document.id
+                                          ? null
+                                          : {
+                                              type: "document",
+                                              id: document.id,
+                                            }
+                                      )
+                                    }
+                                    title="More actions"
+                                    aria-label="More file actions"
+                                    className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                                  >
+                                    <MoreVertical size={17} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination */}
+                  <div className="flex flex-col gap-3 border-t border-[#E3EBF5] px-4 py-4 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Showing{" "}
+                      <span className="font-semibold text-gray-700 dark:text-gray-200">
+                        {filteredDocuments.length === 0
+                          ? 0
+                          : (page - 1) * PAGE_SIZE + 1}
+                      </span>
+                      {"–"}
+                      <span className="font-semibold text-gray-700 dark:text-gray-200">
+                        {Math.min(
+                          page * PAGE_SIZE,
+                          filteredDocuments.length
+                        )}
+                      </span>{" "}
+                      of{" "}
+                      <span className="font-semibold text-gray-700 dark:text-gray-200">
+                        {filteredDocuments.length}
+                      </span>{" "}
+                      files
+                    </p>
+
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        onClick={() =>
+                          setPage((current) => Math.max(1, current - 1))
+                        }
+                        disabled={page === 1}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E3EBF5] px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                      >
+                        <ChevronLeft size={16} />
+                        Previous
+                      </button>
+
+                      <span className="px-2 text-sm text-gray-600 dark:text-gray-300">
+                        Page {page} of {totalPages}
+                      </span>
+
+                      <button
+                        onClick={() =>
+                          setPage((current) =>
+                            Math.min(totalPages, current + 1)
+                          )
+                        }
+                        disabled={page >= totalPages}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E3EBF5] px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                      >
+                        Next
+                        <ChevronRight size={16} />
+                      </button>
                     </div>
-
-                    {/* Pagination */}
-                    <div className="flex flex-col gap-3 border-t border-[#E3EBF5] px-4 py-4 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
-                        Showing{" "}
-                        <span className="font-semibold text-gray-700 dark:text-gray-200">
-                          {filteredDocuments.length === 0
-                            ? 0
-                            : (page - 1) * PAGE_SIZE + 1}
-                        </span>
-                        {"–"}
-                        <span className="font-semibold text-gray-700 dark:text-gray-200">
-                          {Math.min(
-                            page * PAGE_SIZE,
-                            filteredDocuments.length
-                          )}
-                        </span>{" "}
-                        of{" "}
-                        <span className="font-semibold text-gray-700 dark:text-gray-200">
-                          {filteredDocuments.length}
-                        </span>{" "}
-                        files
-                      </p>
-
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() =>
-                            setPage((current) => Math.max(1, current - 1))
-                          }
-                          disabled={page === 1}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E3EBF5] px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-                        >
-                          <ChevronLeft size={16} />
-                          Previous
-                        </button>
-
-                        <span className="px-2 text-sm text-gray-600 dark:text-gray-300">
-                          Page {page} of {totalPages}
-                        </span>
-
-                        <button
-                          onClick={() =>
-                            setPage((current) =>
-                              Math.min(totalPages, current + 1)
-                            )
-                          }
-                          disabled={page >= totalPages}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E3EBF5] px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-                        >
-                          Next
-                          <ChevronRight size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            </section>
-          )}
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
 
           {/* File action menu rendered outside the table */}
           {menuTarget?.type === "document" &&

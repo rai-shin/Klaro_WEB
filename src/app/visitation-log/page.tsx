@@ -2,9 +2,13 @@
 
 import { MEDICINE_DICTIONARY } from "@/lib/medicine-dictionary";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import LoadingScreen from "@/components/LoadingScreen";
+import * as XLSX from "xlsx";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import {
   Menu,
   Plus,
@@ -22,6 +26,8 @@ import {
   ArrowUp,
   ArrowUpDown,
   Filter,
+  FileSpreadsheet,
+  FileDown,
 } from "lucide-react";
 
 type Patient = {
@@ -48,6 +54,7 @@ type VisitationRecord = {
   adviserInformed: string;
   adviserName: string | null;
   guardianInformed: string;
+  guardianName?: string | null;
   finalEvaluation: string | null;
   timeOut: string | null;
   nod: string | null;
@@ -67,6 +74,7 @@ type VisitationForm = {
   adviserInformed: string;
   adviserName: string;
   guardianInformed: string;
+  guardianName: string;
   finalEvaluation: string;
   timeOut: string;
   nod: string;
@@ -127,6 +135,7 @@ const emptyForm: VisitationForm = {
   adviserInformed: "No",
   adviserName: "",
   guardianInformed: "No",
+  guardianName: "",
   finalEvaluation: "",
   timeOut: "",
   nod: "",
@@ -136,6 +145,13 @@ const fieldClass =
   "w-full rounded-lg border border-[#E1E7EF] bg-[#F7F9FC] px-3 py-2.5 text-sm text-[#0F172A] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-blue-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:focus:ring-blue-900";
 
 const tableBorder = "border-[#94A3B8] dark:border-gray-600";
+
+// Every data cell has the same fixed height and consistent padding.
+// Overflowing content is clipped instead of changing the cell dimensions.
+const tableCellClass = `h-12 border px-3 py-3 text-xs text-center align-middle ${tableBorder}`;
+
+// Values stay on one line and are truncated with an ellipsis.
+const cellValueClass = "block w-full truncate text-center";
 
 // Pagination settings
 const RECORDS_PER_PAGE = 7;
@@ -165,6 +181,68 @@ const TEXT_FILTERS: Partial<Record<VisitationFilterKey, string>> = {
   finalEvaluation: "Final Evaluation",
   nod: "N.O.D.",
 };
+
+// Special value used internally for the Others dropdown option.
+const OTHER_COURSE_YEAR_BLOCK_FILTER = "__OTHERS__";
+
+// Dropdown options for the Course / Yr / Bloc / Staff / Faculty column.
+const COURSE_YEAR_BLOCK_FILTER_OPTIONS = [
+  "BSIS",
+  "BSAIS",
+  "BSE",
+  "BSA",
+  "BSTM",
+  "BSCRIM",
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "4th Year",
+  "Bloc 1",
+  "Bloc 2",
+  "Bloc 3",
+  "Bloc 4",
+  "Staff",
+  "Faculty",
+  OTHER_COURSE_YEAR_BLOCK_FILTER,
+];
+
+// Known course, year, and block categories.
+// Staff, Faculty, and custom values are intentionally excluded.
+const KNOWN_COURSE_YEAR_BLOCK_CATEGORIES = [
+  "BSIS",
+  "BSAIS",
+  "BSE",
+  "BSA",
+  "BSTM",
+  "BSCRIM",
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "4th Year",
+  "Bloc 1",
+  "Bloc 2",
+  "Bloc 3",
+  "Bloc 4",
+];
+
+// Match a complete category instead of a partial word.
+// This prevents BSA from matching BSAIS.
+function matchesCourseYearBlockCategory(
+  text: string,
+  category: string
+) {
+  const escapedCategory = category.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&"
+  );
+
+  const pattern = new RegExp(
+    `(^|[^a-z0-9])${escapedCategory}([^a-z0-9]|$)`,
+    "i"
+  );
+
+  return pattern.test(text);
+}
 
 const ocrFields: {
   key: keyof OcrVisitationEntry;
@@ -349,13 +427,16 @@ function VisitationLogContent() {
   const [searchTerm, setSearchTerm] = useState("");
   const [columnFilters, setColumnFilters] = useState<VisitationFilters>({});
   const [activeFilter, setActiveFilter] = useState<VisitationFilterKey | null>(null);
-  const [filterDraft, setFilterDraft] = useState("");
+  const [filterPosition, setFilterPosition] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
   const [sortConfig, setSortConfig] = useState<SortConfig>(null);
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
 
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
@@ -366,6 +447,7 @@ function VisitationLogContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState("");
   const [error, setError] = useState("");
 
   const [showOcrModal, setShowOcrModal] = useState(false);
@@ -466,6 +548,16 @@ function VisitationLogContent() {
     });
   }, [patientIdFromUrl, patients]);
 
+  useEffect(() => {
+    if (!saveSuccess) return;
+
+    const timeout = window.setTimeout(() => {
+      setSaveSuccess("");
+    }, 1000);
+
+    return () => window.clearTimeout(timeout);
+  }, [saveSuccess]);
+
   const medicineFilterOptions = useMemo(
     () => Array.from(
       new Set(records.map((record) => record.medicineGiven?.trim()).filter(Boolean) as string[])
@@ -487,6 +579,7 @@ function VisitationLogContent() {
         record.finalEvaluation || "",
         record.adviserName || "",
       ];
+
       if (search && !searchValues.some((value) => value.toLowerCase().includes(search))) return false;
 
       const valueFor = (key: VisitationFilterKey): string => {
@@ -499,7 +592,10 @@ function VisitationLogContent() {
           case "medicineGiven": return record.medicineGiven || "";
           case "quantity": return record.quantity || "";
           case "adviserInformed": return record.adviserInformed || "";
-          case "guardianInformed": return record.guardianInformed || "";
+          case "guardianInformed":
+            return record.guardianInformed === "Yes"
+              ? record.guardianName || "Yes"
+              : record.guardianInformed || "";
           case "finalEvaluation": return record.finalEvaluation || "";
           case "timeOut": return record.timeOut || "";
           case "nod": return record.nod || "";
@@ -508,22 +604,62 @@ function VisitationLogContent() {
 
       return (Object.entries(columnFilters) as [VisitationFilterKey, string][]).every(([key, value]) => {
         if (!value) return true;
+
         const current = valueFor(key);
+
         if (key === "visitDate") {
           const [from, to] = value.split("|");
           return (!from || current >= from) && (!to || current <= to);
         }
-        if (key === "adviserInformed" || key === "guardianInformed" || key === "medicineGiven") {
+
+        if (
+          key === "adviserInformed" ||
+          key === "guardianInformed" ||
+          key === "medicineGiven"
+        ) {
           return current.toLowerCase() === value.toLowerCase();
         }
-        if (key === "quantity") return current.toLowerCase().includes(value.toLowerCase());
+
+        if (key === "courseYearBlock") {
+          const normalizedCurrent = current.trim();
+
+          if (!normalizedCurrent) return false;
+
+          if (value === OTHER_COURSE_YEAR_BLOCK_FILTER) {
+            return !KNOWN_COURSE_YEAR_BLOCK_CATEGORIES.some(
+              (category) =>
+                matchesCourseYearBlockCategory(
+                  normalizedCurrent,
+                  category
+                )
+            );
+          }
+
+          if (value === "Staff" || value === "Faculty") {
+            return normalizedCurrent
+              .toLowerCase()
+              .includes(value.toLowerCase());
+          }
+
+          return matchesCourseYearBlockCategory(
+            normalizedCurrent,
+            value
+          );
+        }
+
+        if (key === "quantity") {
+          return current.toLowerCase().includes(value.toLowerCase());
+        }
+
         return current.toLowerCase().includes(value.toLowerCase());
       });
     });
 
     if (!sortConfig) return filtered;
+
     const direction = sortConfig.direction === "asc" ? 1 : -1;
     const key = sortConfig.key;
+
     const getValue = (record: VisitationRecord): string => {
       switch (key) {
         case "visitDate": return record.visitDate?.slice(0, 10) || "";
@@ -534,21 +670,184 @@ function VisitationLogContent() {
         case "medicineGiven": return record.medicineGiven || "";
         case "quantity": return record.quantity || "";
         case "adviserInformed": return record.adviserName || record.adviserInformed || "";
-        case "guardianInformed": return record.guardianInformed || "";
+        case "guardianInformed":
+          return record.guardianInformed === "Yes"
+            ? record.guardianName || "Yes"
+            : record.guardianInformed || "";
         case "finalEvaluation": return record.finalEvaluation || "";
         case "timeOut": return record.timeOut || "";
         case "nod": return record.nod || "";
       }
     };
+
     return [...filtered].sort((a, b) => {
       if (key === "quantity") {
         const aNumber = Number.parseFloat(getValue(a));
         const bNumber = Number.parseFloat(getValue(b));
-        if (Number.isFinite(aNumber) && Number.isFinite(bNumber)) return (aNumber - bNumber) * direction;
+
+        if (Number.isFinite(aNumber) && Number.isFinite(bNumber)) {
+          return (aNumber - bNumber) * direction;
+        }
       }
-      return getValue(a).localeCompare(getValue(b), undefined, { numeric: true, sensitivity: "base" }) * direction;
+
+      return getValue(a).localeCompare(
+        getValue(b),
+        undefined,
+        { numeric: true, sensitivity: "base" }
+      ) * direction;
     });
   }, [records, searchTerm, columnFilters, sortConfig]);
+
+  const exportHeaders = [
+    "Date",
+    "Time",
+    "Fullname",
+    "Course / Yr / Bloc / Staff / Faculty",
+    "Complaint",
+    "Signature",
+    "Medicine Given",
+    "Qty",
+    "Adviser Informed",
+    "Guardian Informed",
+    "Final Evaluation",
+    "Time Out",
+    "N.O.D.",
+  ];
+
+  function getExportRows() {
+    return filteredRecords.map((record) => [
+      record.visitDate?.slice(0, 10) || "",
+      record.timeIn || "",
+      getPatientName(record.patient) ||
+        record.visitorName ||
+        "Unknown visitor",
+      record.courseYearBlock || "",
+      record.complaint || "",
+      record.signature?.trim() || "",
+      record.medicineGiven || "",
+      record.quantity || "",
+      record.adviserInformed === "Yes"
+        ? record.adviserName?.trim() || "Yes"
+        : record.adviserInformed || "",
+      record.guardianInformed === "Yes"
+        ? record.guardianName?.trim() || "Yes"
+        : record.guardianInformed || "",
+      record.finalEvaluation || "",
+      record.timeOut || "",
+      record.nod || "",
+    ]);
+  }
+
+  function getExportFilename(extension: "xlsx" | "pdf") {
+    const date = new Date().toISOString().slice(0, 10);
+    return `visitation-records-${date}.${extension}`;
+  }
+
+  function handleExportExcel() {
+    if (filteredRecords.length === 0) {
+      setError("There are no visitation records to export.");
+      return;
+    }
+
+    setError("");
+
+    try {
+      const worksheet = XLSX.utils.aoa_to_sheet([
+        exportHeaders,
+        ...getExportRows(),
+      ]);
+
+      worksheet["!cols"] = [
+        { wch: 14 },
+        { wch: 12 },
+        { wch: 25 },
+        { wch: 30 },
+        { wch: 30 },
+        { wch: 20 },
+        { wch: 22 },
+        { wch: 8 },
+        { wch: 22 },
+        { wch: 22 },
+        { wch: 30 },
+        { wch: 12 },
+        { wch: 18 },
+      ];
+
+      const workbook = XLSX.utils.book_new();
+
+      XLSX.utils.book_append_sheet(
+        workbook,
+        worksheet,
+        "Visitation Records"
+      );
+
+      XLSX.writeFile(
+        workbook,
+        getExportFilename("xlsx")
+      );
+    } catch (err) {
+      console.error("Excel export error:", err);
+      setError("Failed to export visitation records to Excel.");
+    }
+  }
+
+  function handleExportPDF() {
+    if (filteredRecords.length === 0) {
+      setError("There are no visitation records to export.");
+      return;
+    }
+
+    setError("");
+
+    try {
+      const doc = new jsPDF({
+        orientation: "landscape",
+        unit: "mm",
+        format: "a3",
+      });
+
+      doc.setFontSize(16);
+      doc.setFont("helvetica", "bold");
+      doc.text("Visitation Records", 10, 13);
+
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "normal");
+      doc.text(
+        `Total records: ${filteredRecords.length}`,
+        10,
+        18
+      );
+
+      autoTable(doc, {
+        head: [exportHeaders],
+        body: getExportRows(),
+        startY: 23,
+        theme: "grid",
+        styles: {
+          font: "helvetica",
+          fontSize: 7,
+          cellPadding: 1.5,
+          overflow: "linebreak",
+          valign: "middle",
+        },
+        headStyles: {
+          fontStyle: "bold",
+          halign: "center",
+        },
+        margin: {
+          left: 8,
+          right: 8,
+        },
+        horizontalPageBreak: true,
+        horizontalPageBreakRepeat: [0, 1, 2],
+      });
+
+      doc.save(getExportFilename("pdf"));
+    } catch (err) {
+      console.error("PDF export error:", err);
+      setError("Failed to export visitation records to PDF.");
+    }
+  }
 
   const hasActiveFilters = Object.values(columnFilters).some(Boolean);
   const hasActiveSearch = Boolean(searchTerm.trim());
@@ -564,60 +863,239 @@ function VisitationLogContent() {
     setSearchTerm("");
     setColumnFilters({});
     setActiveFilter(null);
-    setFilterDraft("");
   }
 
-  function openColumnFilter(key: VisitationFilterKey) {
-    setActiveFilter((previous) => previous === key ? null : key);
-    setFilterDraft(columnFilters[key] || "");
+  function openColumnFilter(
+    key: VisitationFilterKey,
+    event: { currentTarget: HTMLButtonElement }
+  ) {
+    if (activeFilter === key) {
+      setActiveFilter(null);
+      setFilterPosition(null);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    const dropdownWidth = 256;
+    const left = Math.max(
+      8,
+      Math.min(
+        rect.left + rect.width / 2 - dropdownWidth / 2,
+        window.innerWidth - dropdownWidth - 8
+      )
+    );
+
+    setFilterPosition({
+      top: rect.bottom + 8,
+      left,
+    });
+
+    setActiveFilter(key);
   }
 
-  function applyColumnFilter(key: VisitationFilterKey) {
+  function updateColumnFilter(
+    key: VisitationFilterKey,
+    value: string
+  ) {
     setColumnFilters((previous) => {
       const next = { ...previous };
-      const isEmptyDateRange = key === "visitDate" && !filterDraft.replace("|", "").trim();
-      if (filterDraft.trim() && !isEmptyDateRange) next[key] = filterDraft.trim();
-      else delete next[key];
+      const normalizedValue = value.trim();
+
+      const isEmptyDateRange =
+        key === "visitDate" &&
+        !normalizedValue.replace("|", "").trim();
+
+      if (normalizedValue && !isEmptyDateRange) {
+        next[key] = normalizedValue;
+      } else {
+        delete next[key];
+      }
+
       return next;
     });
-    setActiveFilter(null);
   }
 
-  function renderSortableHeader(label: string, key: VisitationFilterKey, filterType?: "text" | "date" | "select", options: string[] = []) {
-    const isOpen = activeFilter === key;
-    const isFiltered = Boolean(columnFilters[key]);
-    // Only columns without a filter control are sortable. Text and dropdown filter columns are filter-only.
-    const isSortable = filterType === undefined;
-    const isSorted = isSortable && sortConfig?.key === key;
-    const dateParts = (isOpen && key === "visitDate" ? filterDraft : columnFilters.visitDate || "|").split("|");
-    return (
-      <th className={`relative border px-2 py-2 ${tableBorder}`}>
+
+function renderSortableHeader(
+  label: string,
+  key: VisitationFilterKey,
+  filterType?: "text" | "date" | "select",
+  options: string[] = []
+) {
+  const isOpen = activeFilter === key;
+  const isFiltered = Boolean(columnFilters[key]);
+
+  const isSortable = filterType === undefined;
+  const isSorted = isSortable && sortConfig?.key === key;
+
+  const dateParts = (columnFilters.visitDate || "|").split("|");
+
+  return (
+    <>
+      <th className={`relative h-16 overflow-hidden border px-2 py-2 text-xs ${tableBorder}`}>
         <div className="flex min-w-0 items-center justify-center gap-1">
-          <span>{label}</span>
+          <span className="min-w-0 whitespace-normal break-words">
+            {label}
+          </span>
+
           {isSortable && (
-            <button type="button" onClick={() => toggleSort(key)} title={`Sort ${label}`} aria-label={`Sort ${label}`} className={`rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${isSorted ? "text-[#1E4FD8] dark:text-blue-400" : "text-[#64748B]"}`}>
-              {isSorted ? (sortConfig?.direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />) : <ArrowUpDown size={13} />}
+            <button
+              type="button"
+              onClick={() => toggleSort(key)}
+              title={`Sort ${label}`}
+              aria-label={`Sort ${label}`}
+              className={`shrink-0 rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${
+                isSorted
+                  ? "text-[#1E4FD8] dark:text-blue-400"
+                  : "text-[#64748B]"
+              }`}
+            >
+              {isSorted ? (
+                sortConfig?.direction === "asc"
+                  ? <ArrowUp size={13} />
+                  : <ArrowDown size={13} />
+              ) : (
+                <ArrowUpDown size={13} />
+              )}
             </button>
           )}
-          {filterType && <button type="button" onClick={() => openColumnFilter(key)} title={`Filter ${label}`} aria-label={`Filter ${label}`} className={`rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${isFiltered || isOpen ? "text-[#1E4FD8] dark:text-blue-400" : "text-[#64748B]"}`}><Filter size={13} /></button>}
-        </div>
-        {isOpen && filterType && (
-          <>
-            <button type="button" aria-label="Close filter" className="fixed inset-0 z-30 cursor-default" onClick={() => setActiveFilter(null)} />
-            <div className="absolute left-1/2 top-full z-40 mt-2 w-64 -translate-x-1/2 rounded-lg border border-[#CBD5E1] bg-white p-3 text-left normal-case shadow-xl dark:border-gray-700 dark:bg-gray-900" onClick={(event) => event.stopPropagation()}>
-              <p className="mb-2 text-xs font-semibold text-[#0F2F8F] dark:text-gray-100">Filter {label}</p>
-              {filterType === "text" && <input autoFocus type="text" value={filterDraft} onChange={(event) => setFilterDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") applyColumnFilter(key); }} placeholder={`Type ${label.toLowerCase()}...`} className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal normal-case text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100" />}
-              {filterType === "select" && <select autoFocus value={filterDraft} onChange={(event) => setFilterDraft(event.target.value)} className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>}
-              {filterType === "date" && <div className="space-y-2"><label className="block text-xs font-medium text-[#64748B]">From<input type="date" value={dateParts[0] || ""} onChange={(event) => setFilterDraft(`${event.target.value}|${dateParts[1] || ""}`)} className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100" /></label><label className="block text-xs font-medium text-[#64748B]">To<input type="date" value={dateParts[1] || ""} onChange={(event) => setFilterDraft(`${dateParts[0] || ""}|${event.target.value}`)} className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100" /></label></div>}
-              <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => { setFilterDraft(""); if (filterType === "date") setColumnFilters((previous) => { const next = { ...previous }; delete next.visitDate; return next; }); else setColumnFilters((previous) => { const next = { ...previous }; delete next[key]; return next; }); setActiveFilter(null); }} className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#64748B] hover:bg-gray-100 dark:hover:bg-gray-800">Clear</button><button type="button" onClick={() => applyColumnFilter(key)} className="rounded-md bg-[#1E4FD8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1741B5]">Apply</button></div>
-            </div>
-          </>
-        )}
-      </th>
-    );
-  }
 
-  // Calculate pagination values from the filtered records
+          {filterType && (
+            <button
+              type="button"
+              onClick={(event) => openColumnFilter(key, event)}
+              title={`Filter ${label}`}
+              aria-label={`Filter ${label}`}
+              className={`shrink-0 rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${
+                isFiltered || isOpen
+                  ? "text-[#1E4FD8] dark:text-blue-400"
+                  : "text-[#64748B]"
+              }`}
+            >
+              <Filter size={13} />
+            </button>
+          )}
+        </div>
+      </th>
+
+      {isOpen &&
+        filterType &&
+        filterPosition &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              aria-label="Close filter"
+              className="fixed inset-0 z-[9998] cursor-default"
+              onClick={() => {
+                setActiveFilter(null);
+                setFilterPosition(null);
+              }}
+            />
+
+            <div
+              style={{
+                position: "fixed",
+                top: filterPosition.top,
+                left: filterPosition.left,
+              }}
+              className="z-[9999] max-h-[calc(100vh-16px)] w-64 overflow-y-auto rounded-lg border border-[#CBD5E1] bg-white p-3 text-left normal-case shadow-xl dark:border-gray-700 dark:bg-gray-900"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {filterType === "text" && (
+                <input
+                  autoFocus
+                  type="text"
+                  value={columnFilters[key] || ""}
+                  onChange={(event) =>
+                    updateColumnFilter(key, event.target.value)
+                  }
+                  placeholder={`Type ${label.toLowerCase()}...`}
+                  className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal normal-case text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                />
+              )}
+
+              {filterType === "select" && (
+                <select
+                  autoFocus
+                  value={columnFilters[key] || ""}
+                  onChange={(event) => {
+                    updateColumnFilter(key, event.target.value);
+                    setActiveFilter(null);
+                    setFilterPosition(null);
+                  }}
+                  className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                >
+                  <option value="">All</option>
+
+                  {options.map((option) => (
+                    <option key={option} value={option}>
+                      {option === OTHER_COURSE_YEAR_BLOCK_FILTER
+                        ? "Others"
+                        : option}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {filterType === "date" && (
+                <div className="space-y-2">
+                  <label className="block text-xs font-medium text-[#64748B]">
+                    From
+                    <input
+                      type="date"
+                      value={dateParts[0] || ""}
+                      onChange={(event) =>
+                        updateColumnFilter(
+                          key,
+                          `${event.target.value}|${dateParts[1] || ""}`
+                        )
+                      }
+                      className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                    />
+                  </label>
+
+                  <label className="block text-xs font-medium text-[#64748B]">
+                    To
+                    <input
+                      type="date"
+                      value={dateParts[1] || ""}
+                      onChange={(event) =>
+                        updateColumnFilter(
+                          key,
+                          `${dateParts[0] || ""}|${event.target.value}`
+                        )
+                      }
+                      className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                    />
+                  </label>
+                </div>
+              )}
+
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateColumnFilter(key, "");
+                    setActiveFilter(null);
+                    setFilterPosition(null);
+                  }}
+                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#64748B] hover:bg-gray-100 dark:hover:bg-gray-800"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          </>,
+          document.body
+        )}
+    </>
+  );
+}
+
+
   const totalPages = Math.ceil(
     filteredRecords.length / RECORDS_PER_PAGE
   );
@@ -639,12 +1117,10 @@ function VisitationLogContent() {
     filteredRecords.length
   );
 
-  // Reset pagination whenever search, filters, or sorting changes
   useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, columnFilters, sortConfig]);
 
-  // Keep the current page within the available page range
   useEffect(() => {
     if (totalPages === 0) {
       setCurrentPage(1);
@@ -726,6 +1202,10 @@ function VisitationLogContent() {
               ? form.adviserName.trim()
               : null,
           guardianInformed: form.guardianInformed,
+          guardianName:
+            form.guardianInformed === "Yes"
+              ? form.guardianName.trim()
+              : null,
           finalEvaluation: form.finalEvaluation,
           timeOut: form.timeOut,
           nod: form.nod,
@@ -745,6 +1225,8 @@ function VisitationLogContent() {
       setIsModalOpen(false);
 
       await loadData();
+
+      setSaveSuccess("Visitation record saved successfully.");
     } catch (err) {
       console.error("Save visitation record error:", err);
 
@@ -1120,7 +1602,6 @@ function VisitationLogContent() {
     return <LoadingScreen />;
   }
 
-
   return (
     <div className="min-h-screen bg-[#F7F9FC] dark:bg-gray-950">
       <Sidebar
@@ -1153,7 +1634,6 @@ function VisitationLogContent() {
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              {/* Compact search moved into the header */}
               <div className="relative w-full sm:w-64 lg:w-72">
                 <Search
                   size={16}
@@ -1167,6 +1647,74 @@ function VisitationLogContent() {
                   aria-label="Search visitation records"
                   className="w-full rounded-lg border border-[#CBD5E1] bg-white py-2.5 pl-9 pr-3 text-sm text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#1E4FD8] focus:ring-2 focus:ring-blue-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:focus:ring-blue-900"
                 />
+              </div>
+
+              {/* Export dropdown */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsExportMenuOpen((previous) => !previous)}
+                  disabled={filteredRecords.length === 0}
+                  aria-expanded={isExportMenuOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-semibold text-[#475569] shadow-sm transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 sm:w-auto"
+                >
+                  Export
+                  <ChevronDown
+                    size={16}
+                    className={`transition-transform ${
+                      isExportMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {isExportMenuOpen && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Close export menu"
+                      className="fixed inset-0 z-30 cursor-default"
+                      onClick={() => setIsExportMenuOpen(false)}
+                    />
+
+                    <div
+                      role="menu"
+                      className="absolute right-0 z-40 mt-2 w-full min-w-[180px] overflow-hidden rounded-lg border border-[#CBD5E1] bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900 sm:w-48"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsExportMenuOpen(false);
+                          handleExportExcel();
+                        }}
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium text-[#475569] transition hover:bg-[#F1F5F9] dark:text-gray-200 dark:hover:bg-gray-800"
+                      >
+                        <FileSpreadsheet
+                          size={16}
+                          className="text-green-600"
+                        />
+                        Excel (.xlsx)
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsExportMenuOpen(false);
+                          handleExportPDF();
+                        }}
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium text-[#475569] transition hover:bg-[#F1F5F9] dark:text-gray-200 dark:hover:bg-gray-800"
+                      >
+                        <FileDown
+                          size={16}
+                          className="text-red-600"
+                        />
+                        PDF (.pdf)
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Add dropdown */}
@@ -1246,7 +1794,19 @@ function VisitationLogContent() {
               </h2>
 
               <div className="flex items-center gap-3">
-                {(hasActiveCriteria || sortConfig) && <button type="button" onClick={() => { clearAllFilters(); setSortConfig(null); }} className="text-xs font-semibold text-[#1E4FD8] hover:underline dark:text-blue-400">Clear filters / sort</button>}
+                {(hasActiveCriteria || sortConfig) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearAllFilters();
+                      setSortConfig(null);
+                    }}
+                    className="text-xs font-semibold text-[#1E4FD8] hover:underline dark:text-blue-400"
+                  >
+                    Clear filters / sort
+                  </button>
+                )}
+
                 <p className="whitespace-nowrap text-xs font-medium text-[#64748B] dark:text-gray-400">
                   {filteredRecords.length} of {records.length} visits
                 </p>
@@ -1255,32 +1815,57 @@ function VisitationLogContent() {
 
             {/* Table */}
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1600px] border-collapse text-left text-xs">
+              <table className="w-full min-w-[1600px] table-fixed border-collapse text-left text-xs">
+                {/* All 13 columns have exactly the same width. */}
+                <colgroup>
+                  {Array.from({ length: 13 }, (_, index) => (
+                    <col
+                      key={index}
+                      style={{ width: `${100 / 13}%` }}
+                    />
+                  ))}
+                </colgroup>
+
                 <thead>
-                  <tr className="bg-[#E8F0F9] text-center font-semibold text-[#0F2F8F] dark:bg-blue-950/40 dark:text-gray-200">
+                  <tr className="h-12 bg-[#E8F0F9] text-center font-semibold text-xs text-[#0F2F8F] dark:bg-blue-950/40 dark:text-gray-200">
                     <th
                       colSpan={6}
-                      className={`border px-3 py-3 ${tableBorder}`}
+                      className={`overflow-hidden border px-3 py-3 text-xs ${tableBorder}`}
                     >
                       TO BE ACCOMPLISHED BY THE PATIENT/CLIENT
                     </th>
                     <th
                       colSpan={7}
-                      className={`border px-3 py-3 ${tableBorder}`}
+                      className={`overflow-hidden border px-3 py-3 text-xs ${tableBorder}`}
                     >
                       TO BE ACCOMPLISHED BY NURSE
                     </th>
                   </tr>
 
-                  <tr className="bg-[#F7F9FC] text-center font-semibold uppercase tracking-wide text-[#475569] dark:bg-gray-800 dark:text-gray-300">
+                  <tr className="bg-[#F7F9FC] text-center font-semibold uppercase tracking-wide text-xs text-[#475569] dark:bg-gray-800 dark:text-gray-300">
                     {renderSortableHeader("Date", "visitDate")}
                     {renderSortableHeader("Time", "timeIn")}
-                    {renderSortableHeader("Fullname", "fullName", "text")}
-                    {renderSortableHeader("Course / Yr / Bloc / Staff / Faculty", "courseYearBlock", "text")}
-                    {renderSortableHeader("Complaint", "complaint", "text")}
-                    <th className={`border px-3 py-3 ${tableBorder}`}>Signature</th>
+                    <th className={`h-16 border px-2 py-2 text-center text-xs ${tableBorder}`}>
+                      Fullname
+                    </th>
+
+                    {renderSortableHeader(
+                      "Course / Yr / Bloc / Staff / Faculty",
+                      "courseYearBlock",
+                      "select",
+                      COURSE_YEAR_BLOCK_FILTER_OPTIONS
+                    )}
+
+                    <th className={`h-16 border px-2 py-2 text-center text-xs ${tableBorder}`}>
+                      Complaint
+                    </th>
+
+                    <th className={`h-16 overflow-hidden border px-2 py-2 text-xs ${tableBorder}`}>
+                      Signature
+                    </th>
+
                     {renderSortableHeader("Medicine Given", "medicineGiven", "select", medicineFilterOptions)}
-                    {renderSortableHeader("Qty", "quantity", "text")}
+                    {renderSortableHeader("Qty", "quantity")}
                     {renderSortableHeader("Adviser Informed", "adviserInformed", "select", ["Yes", "No", "N/A"])}
                     {renderSortableHeader("Guardian Informed", "guardianInformed", "select", ["Yes", "No", "N/A"])}
                     {renderSortableHeader("Final Evaluation", "finalEvaluation", "text")}
@@ -1294,69 +1879,142 @@ function VisitationLogContent() {
                     <tr>
                       <td
                         colSpan={13}
-                        className="px-6 py-16 text-center text-[#64748B] dark:text-gray-400"
+                        className="h-12 px-6 py-16 text-center text-xs text-[#64748B] dark:text-gray-400"
                       >
                         Loading visitation records...
                       </td>
                     </tr>
                   ) : filteredRecords.length > 0 ? (
-                    paginatedRecords.map((record) => (
-                      <tr
-                        key={record.id}
-                        className="text-[#475569] transition hover:bg-[#F7F9FC] dark:text-gray-300 dark:hover:bg-gray-800"
-                      >
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.visitDate?.slice(0, 10) || ""}
-                        </td>
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.timeIn}
-                        </td>
-                        <td className={`border px-3 py-3 font-medium text-[#0F172A] dark:text-gray-100 ${tableBorder}`}>
-                          {getPatientName(record.patient) ||
-                            record.visitorName ||
-                            "Unknown visitor"}
-                        </td>
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.courseYearBlock || ""}
-                        </td>
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.complaint || ""}
-                        </td>
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.signature?.trim() ? (
-                            record.signature
-                          ) : (
-                            <div className="mx-auto w-full max-w-[120px] border-b border-[#475569] dark:border-gray-400" />
-                          )}
-                        </td>
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.medicineGiven || ""}
-                        </td>
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.quantity || ""}
-                        </td>
-                        <td className={`border px-3 py-3 text-center ${tableBorder}`}>
-                          {record.adviserInformed === "Yes"
-                            ? record.adviserName?.trim() || "Yes"
-                            : record.adviserInformed}
-                        </td>
-                        <td className={`border px-3 py-3 text-center ${tableBorder}`}>
-                          {record.guardianInformed}
-                        </td>
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.finalEvaluation || ""}
-                        </td>
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.timeOut || ""}
-                        </td>
-                        <td className={`border px-3 py-3 ${tableBorder}`}>
-                          {record.nod || ""}
-                        </td>
-                      </tr>
-                    ))
+                    paginatedRecords.map((record) => {
+                      const patientName =
+                        getPatientName(record.patient) ||
+                        record.visitorName ||
+                        "Unknown visitor";
+
+                      const adviserValue =
+                        record.adviserInformed === "Yes"
+                          ? record.adviserName?.trim() || "Yes"
+                          : record.adviserInformed;
+
+                      const dateValue = record.visitDate?.slice(0, 10) || "";
+                      const timeInValue = record.timeIn || "";
+                      const courseValue = record.courseYearBlock || "";
+                      const complaintValue = record.complaint || "";
+                      const signatureValue = record.signature?.trim() || "";
+                      const medicineValue = record.medicineGiven || "";
+                      const quantityValue = record.quantity || "";
+                      const guardianValue =
+                        record.guardianInformed === "Yes"
+                          ? record.guardianName?.trim() || "Yes"
+                          : record.guardianInformed || "";
+                      const evaluationValue = record.finalEvaluation || "";
+                      const timeOutValue = record.timeOut || "";
+                      const nodValue = record.nod || "";
+
+                      return (
+                        <tr
+                          key={record.id}
+                          className="h-12 text-xs text-[#475569] transition hover:bg-[#F7F9FC] dark:text-gray-300 dark:hover:bg-gray-800"
+                        >
+                          <td className={tableCellClass}>
+                            <span className={cellValueClass} title={dateValue}>
+                              {dateValue}
+                            </span>
+                          </td>
+
+                          <td className={tableCellClass}>
+                            <span className={cellValueClass} title={timeInValue}>
+                              {timeInValue}
+                            </span>
+                          </td>
+
+                          <td className={`${tableCellClass} font-medium text-[#0F172A] dark:text-gray-100`}>
+                            <span className={cellValueClass} title={patientName}>
+                              {patientName}
+                            </span>
+                          </td>
+
+                          <td className={tableCellClass}>
+                            <span className={cellValueClass} title={courseValue}>
+                              {courseValue}
+                            </span>
+                          </td>
+
+                          <td className={tableCellClass}>
+                            <span className={cellValueClass} title={complaintValue}>
+                              {complaintValue}
+                            </span>
+                          </td>
+
+                          <td className={tableCellClass}>
+                            {signatureValue ? (
+                              <span
+                                className={cellValueClass}
+                                title={signatureValue}
+                              >
+                                {signatureValue}
+                              </span>
+                            ) : (
+                              <div className="mx-auto w-full max-w-[120px] border-b border-[#475569] dark:border-gray-400" />
+                            )}
+                          </td>
+
+                          <td className={tableCellClass}>
+                            <span className={cellValueClass} title={medicineValue}>
+                              {medicineValue}
+                            </span>
+                          </td>
+
+                          <td className={tableCellClass}>
+                            <span className={cellValueClass} title={quantityValue}>
+                              {quantityValue}
+                            </span>
+                          </td>
+
+                          <td className={`${tableCellClass} text-center`}>
+                            <span
+                              className={cellValueClass}
+                              title={adviserValue}
+                            >
+                              {adviserValue}
+                            </span>
+                          </td>
+
+                          <td className={`${tableCellClass} text-center`}>
+                            <span
+                              className={cellValueClass}
+                              title={guardianValue}
+                            >
+                              {guardianValue}
+                            </span>
+                          </td>
+
+                          <td className={tableCellClass}>
+                            <span
+                              className={cellValueClass}
+                              title={evaluationValue}
+                            >
+                              {evaluationValue}
+                            </span>
+                          </td>
+
+                          <td className={tableCellClass}>
+                            <span className={cellValueClass} title={timeOutValue}>
+                              {timeOutValue}
+                            </span>
+                          </td>
+
+                          <td className={tableCellClass}>
+                            <span className={cellValueClass} title={nodValue}>
+                              {nodValue}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
                   ) : (
                     <tr>
-                      <td colSpan={13} className="px-6 py-16 text-center">
+                      <td colSpan={13} className="px-6 py-16 text-center text-xs">
                         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#E8F0F9] text-[#1E4FD8] dark:bg-blue-950 dark:text-blue-400">
                           <ClipboardList size={26} />
                         </div>
@@ -1440,7 +2098,6 @@ function VisitationLogContent() {
           </section>
         </div>
       </main>
-
 
       {/* Add Visitation Record Modal */}
       {isModalOpen && (
@@ -1555,18 +2212,16 @@ function VisitationLogContent() {
                   </FormField>
 
                   <FormField label="Complaint">
-                    <textarea
+                    <input
+                      type="text"
                       value={form.complaint}
                       onChange={(e) =>
                         handleChange("complaint", e.target.value)
                       }
                       placeholder="Enter patient's complaint"
-                      rows={2}
                       className={fieldClass}
                     />
                   </FormField>
-
-
                 </div>
               </div>
 
@@ -1650,9 +2305,16 @@ function VisitationLogContent() {
                   <FormField label="Guardian Informed">
                     <select
                       value={form.guardianInformed}
-                      onChange={(e) =>
-                        handleChange("guardianInformed", e.target.value)
-                      }
+                      onChange={(e) => {
+                        const value = e.target.value;
+
+                        setForm((previous) => ({
+                          ...previous,
+                          guardianInformed: value,
+                          guardianName:
+                            value === "Yes" ? previous.guardianName : "",
+                        }));
+                      }}
                       className={fieldClass}
                     >
                       <option value="No">No</option>
@@ -1661,14 +2323,29 @@ function VisitationLogContent() {
                     </select>
                   </FormField>
 
+                  {form.guardianInformed === "Yes" && (
+                    <FormField label="Guardian's Name" required>
+                      <input
+                        type="text"
+                        required
+                        value={form.guardianName}
+                        onChange={(e) =>
+                          handleChange("guardianName", e.target.value)
+                        }
+                        placeholder="Enter guardian's full name"
+                        className={fieldClass}
+                      />
+                    </FormField>
+                  )}
+
                   <FormField label="Final Evaluation">
-                    <textarea
+                    <input
+                      type="text"
                       value={form.finalEvaluation}
                       onChange={(e) =>
                         handleChange("finalEvaluation", e.target.value)
                       }
                       placeholder="Enter final evaluation"
-                      rows={2}
                       className={fieldClass}
                     />
                   </FormField>
@@ -1700,15 +2377,6 @@ function VisitationLogContent() {
 
               <div className="flex flex-col-reverse gap-3 border-t border-[#E1E7EF] pt-4 dark:border-gray-700 sm:flex-row sm:justify-end">
                 <button
-                  type="button"
-                  onClick={closeModal}
-                  disabled={isSaving}
-                  className="rounded-lg border border-[#E1E7EF] px-5 py-2.5 text-sm font-medium text-[#475569] transition hover:bg-[#F7F9FC] disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-                >
-                  Cancel
-                </button>
-
-                <button
                   type="submit"
                   disabled={
                     isSaving ||
@@ -1717,7 +2385,6 @@ function VisitationLogContent() {
                   }
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#1741B5] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-
                   {isSaving ? "Saving..." : "Save Record"}
                 </button>
               </div>
@@ -1725,7 +2392,6 @@ function VisitationLogContent() {
           </div>
         </div>
       )}
-
 
       {/* Visitation OCR Modal */}
       {showOcrModal && (
@@ -2245,6 +2911,27 @@ function VisitationLogContent() {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+      {/* Success Popup */}
+      {saveSuccess && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-8 text-center shadow-2xl dark:bg-gray-900">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
+              <CheckCircle2
+                size={36}
+                className="text-green-600 dark:text-green-400"
+              />
+            </div>
+
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+              Success!
+            </h2>
+
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+              {saveSuccess}
+            </p>
           </div>
         </div>
       )}

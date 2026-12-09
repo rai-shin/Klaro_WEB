@@ -2453,6 +2453,11 @@ async function processImage() {
               correctedText:
                 correctedText,
 
+                structuredRecord:
+                isCmdiHealthRecord && reviewedStructuredRecord
+                  ? reviewedStructuredRecord
+                  : null,
+
               confidence:
                 confidence,
 
@@ -2722,7 +2727,7 @@ async function processImage() {
                 Document Input
               </h1>
 
-              <p className="mt-2 text-sm leading-6 text-gray-500">
+              <p className="mt-0 text-sm leading-6 text-gray-500">
                 Upload a clinic document and process it
                 through Klaro&apos;s three-layer workflow:
                 Original Copy, Editable Digital Review,

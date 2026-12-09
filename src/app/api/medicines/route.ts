@@ -120,7 +120,16 @@ export async function POST(request: Request) {
     const expirationDate = parseDate(body.expirationDate);
     const totalIn = Number(body.totalIn);
 
-    if (!MEDICINE_DICTIONARY.includes(name)) {
+    const isOtherMedicine = body.isOtherMedicine === true;
+
+    if (!name) {
+      return NextResponse.json(
+        { message: "Please provide a medicine name." },
+        { status: 400 }
+      );
+    }
+
+    if (!isOtherMedicine && !MEDICINE_DICTIONARY.includes(name)) {
       return NextResponse.json(
         { message: "Please select a medicine from the approved medicine list." },
         { status: 400 }

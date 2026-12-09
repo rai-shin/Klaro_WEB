@@ -4,9 +4,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-
-import AppLayout from "@/components/AppLayout";
 import LoadingScreen from "@/components/LoadingScreen";
+import AppLayout from "@/components/AppLayout";
 
 type DashboardData = {
   summary: {
@@ -77,6 +76,8 @@ type SearchMedicine = {
   availableStock: number;
 };
 
+
+
 const quickActions = [
   {
     title: "Add Patient",
@@ -85,15 +86,15 @@ const quickActions = [
     style: "primary",
   },
   {
-    title: "Scan ID",
+    title: "Visitation Log",
     description: "Log a visit in seconds",
     href: "/visitation-log",
     style: "secondary",
   },
   {
-    title: "Scan Logbook",
-    description: "Camera + OCR for pages",
-    href: "/visitation-log",
+    title: "Add Medicine Stock",
+    description: "Record items received",
+    href: "/medicine-log",
     style: "secondary",
   },
   {
@@ -103,11 +104,12 @@ const quickActions = [
     style: "secondary",
   },
   {
-    title: "Add Medicine Stock",
-    description: "Record items received",
-    href: "/medicine-log",
+    title: "Report",
+    description: "Review Reports",
+    href: "/report",
     style: "accent",
   },
+  
 ];
 
 function getGreeting() {
@@ -123,6 +125,7 @@ export default function DashboardPage() {
   const [greeting, setGreeting] = useState("Good Morning");
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [error, setError] = useState("");
 
   // Logged-in staff profile
@@ -215,6 +218,7 @@ useEffect(() => {
       } finally {
         if (isMounted) {
           setIsLoading(false);
+          setIsInitialLoading(false);
         }
       }
     }
@@ -298,9 +302,6 @@ useEffect(() => {
     };
   }, [searchQuery]);
 
-  if (isLoading) {
-    return <LoadingScreen />;
-  }
 
   const summaryCards = dashboardData
     ? [
@@ -370,6 +371,10 @@ useEffect(() => {
     ...(dashboardData?.topComplaints.map((item) => item.count) ?? [0])
   );
 
+  if (isInitialLoading) {
+    return <LoadingScreen />;
+  }
+  
   return (
     <AppLayout>
       <div className="min-h-screen bg-[#F7F9FC] dark:bg-gray-950">
@@ -379,7 +384,7 @@ useEffect(() => {
           <header className="flex flex-wrap items-center justify-end gap-3">
             <div
               ref={searchContainerRef}
-              className="relative w-full min-w-0 sm:w-[240px] sm:flex-none"
+              className="relative w-full min-w-0 sm:w-[280px] sm:flex-none"
             >
               <svg
                 className="pointer-events-none absolute left-3 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-[#64748B]"
@@ -395,16 +400,16 @@ useEffect(() => {
               </svg>
 
               <input
-                type="search"
-                placeholder="Search patients, folders, medicine..."
-                value={searchQuery}
-                onChange={(event) => {
-                  setSearchQuery(event.target.value);
-                  setIsSearchOpen(true);
-                }}
-                onFocus={() => setIsSearchOpen(true)}
-                className="h-10 w-full rounded-lg border border-[#D3DBE6] bg-white pl-9 pr-3 text-sm text-[#0F172A] outline-none placeholder:text-[#64748B] focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-              />
+                  type="search"
+                  placeholder="Search patients, folders, medicine..."
+                  value={searchQuery}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    setIsSearchOpen(true);
+                  }}
+                  onFocus={() => setIsSearchOpen(true)}
+                  className="h-10 w-full truncate rounded-lg border border-[#D3DBE6] bg-white pl-9 pr-3 text-sm text-[#0F172A] outline-none placeholder:text-[#64748B] placeholder:truncate focus:border-[#1E4FD8] focus:ring-[3px] focus:ring-[#BBD3EC] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                />
               {isSearchOpen && searchQuery.trim().length >= 2 && (
                 <div className="absolute left-0 top-full z-50 mt-2 max-h-[420px] w-full min-w-[300px] overflow-y-auto rounded-xl border border-[#D3DBE6] bg-white py-2 shadow-lg dark:border-gray-700 dark:bg-gray-800 sm:w-[360px]">
                   {isSearching ? (
@@ -615,20 +620,10 @@ useEffect(() => {
               <Link
                 href="/settings"
                 aria-label="Open settings"
-                className="flex items-center gap-2.5 rounded-lg p-1 transition hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8] dark:hover:bg-gray-700"
+                title="Staff Profile"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#DCE8F5] text-sm font-extrabold text-[#0F2F8F] transition hover:bg-[#C5D9EF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8] dark:hover:bg-gray-700"
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#DCE8F5] text-sm font-extrabold text-[#0F2F8F]">
-                  {staffName.charAt(0).toUpperCase()}
-                </div>
-
-                <div className="hidden sm:block">
-                  <p className="text-sm font-bold text-[#0F172A] dark:text-gray-100">
-                    {staffName}
-                  </p>
-                  <p className="text-xs text-[#64748B] dark:text-gray-400">
-                    {staffRole}
-                  </p>
-                </div>
+                {staffName.charAt(0).toUpperCase()}
               </Link>
             </div>
           </header>

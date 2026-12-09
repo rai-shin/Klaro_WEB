@@ -32,25 +32,6 @@ function GoogleIcon() {
   );
 }
 
-function ClinovaLogo() {
-  return (
-    <div className="flex items-center gap-2">
-      <Image
-        src={clinovaLogo}
-        alt="Clinova logo"
-        width={64}
-        height={64}
-        className="h-16 w-16 object-contain"
-        priority
-      />
-
-      <p className="text-5xl font-bold tracking-tight text-white">
-        Clinova
-      </p>
-    </div>
-  );
-}
-
 export default function AuthPage() {
   const router = useRouter();
 
@@ -129,7 +110,7 @@ export default function AuthPage() {
           );
           return;
         }
-        
+
         const destination =
           sessionData.user.role?.toUpperCase() === "ADMIN"
             ? "/admin/users"
@@ -203,7 +184,7 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-blue-950 via-blue-800 to-blue-500 px-4 py-10 font-[var(--font-geist-sans)] text-slate-900 sm:px-6">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-blue-950 via-blue-800 to-blue-500 px-4 py-4 font-[var(--font-geist-sans)] text-slate-900 sm:px-6 sm:py-6">
       {/* FULL-SCREEN BACKGROUND */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-blue-400/20 blur-3xl" />
@@ -225,26 +206,11 @@ export default function AuthPage() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(15,23,42,0.18)_100%)]" />
       </div>
 
-      {/* MAIN CONTENT: BRAND LEFT, AUTH CARD RIGHT */}
-      <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_420px] lg:gap-20">
-        {/* LEFT: CLINOVA BRANDING */}
-        <section className="flex flex-col items-center text-center lg:items-start lg:text-left">
-          <ClinovaLogo />
-
-          <div className="mt-8 max-w-xl">
-             <h1 className="text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
-                Clinic records and medicine stock, in one calm place.
-              </h1>
-
-            <p className="mt-5 max-w-lg text-sm leading-7 text-blue-100 sm:text-base">
-              OCR-based records and inventory management for the CMDI School Clinic.
-            </p>
-          </div>
-        </section>
-
-        {/* RIGHT: AUTHENTICATION CARD */}
-        <section className="w-full max-w-[420px] justify-self-center lg:justify-self-end">
-          <div className="rounded-3xl border border-white/60 bg-white/95 p-6 shadow-2xl shadow-blue-950/30 backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 sm:p-7">
+      {/* MAIN CONTENT */}
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-center">
+        {/* AUTHENTICATION CARD */}
+        <section className="w-full max-w-[420px]">
+          <div className="rounded-3xl border border-white/60 bg-white/95 p-5 shadow-[0_30px_80px_-12px_rgba(0,0,0,0.65)] backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 sm:p-6">
             <div
               key={mode}
               className={`auth-form-stage ${
@@ -252,25 +218,36 @@ export default function AuthPage() {
               }`}
             >
               {/* HEADING */}
-              <div className="mb-5">
+              <div className="mb-4 text-center">
+                <div className="mb-1 flex justify-center">
+                  <Image
+                    src={clinovaLogo}
+                    alt="Clinova logo"
+                    width={56}
+                    height={56}
+                    className="h-14 w-14 object-contain"
+                    priority
+                  />
+                </div>
+
                 <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  {isLogin ? "Welcome back" : "Create your account"}
+                  {isLogin ? "Welcome to Clinova" : "Create your account"}
                 </h2>
 
-                <p className="mt-1.5 text-sm leading-5 text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-sm leading-5 text-slate-500 dark:text-slate-400">
                   {isLogin
                     ? "Sign in to access the clinic workspace."
                     : "Create an account to get started with Klaro."}
                 </p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-3.5">
+              <form onSubmit={handleSubmit} className="space-y-2.5">
                 {/* FULL NAME */}
                 {!isLogin && (
                   <div>
                     <label
                       htmlFor="fullName"
-                      className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                      className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
                     >
                       Full name
                     </label>
@@ -292,7 +269,7 @@ export default function AuthPage() {
                 <div>
                   <label
                     htmlFor="email"
-                    className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
                   >
                     Email address
                   </label>
@@ -313,7 +290,7 @@ export default function AuthPage() {
                 <div>
                   <label
                     htmlFor="password"
-                    className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
                   >
                     Password
                   </label>
@@ -363,7 +340,7 @@ export default function AuthPage() {
                   <div>
                     <label
                       htmlFor="confirmPassword"
-                      className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                      className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
                     >
                       Confirm password
                     </label>
@@ -417,7 +394,7 @@ export default function AuthPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-700/20 transition hover:-translate-y-0.5 hover:bg-blue-800 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-700/20 transition hover:-translate-y-0.5 hover:bg-blue-800 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {isSubmitting
                     ? "Please wait..."
@@ -443,7 +420,7 @@ export default function AuthPage() {
               </form>
 
               {/* DIVIDER */}
-              <div className="my-4 flex items-center gap-3">
+              <div className="my-3 flex items-center gap-3">
                 <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
 
                 <span className="text-[10px] font-medium tracking-wider text-slate-400">
@@ -458,7 +435,7 @@ export default function AuthPage() {
                 type="button"
                 onClick={handleGoogleClick}
                 disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 <GoogleIcon />
 
@@ -469,7 +446,7 @@ export default function AuthPage() {
             </div>
 
             {/* LOGIN / SIGNUP SWITCH */}
-            <div className="mt-4 border-t border-slate-100 pt-4 text-center dark:border-slate-800">
+            <div className="mt-3 border-t border-slate-100 pt-3 text-center dark:border-slate-800">
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isLogin
                   ? "Don't have an account?"

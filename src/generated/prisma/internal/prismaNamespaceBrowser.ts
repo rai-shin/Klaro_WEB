@@ -160,7 +160,10 @@ export type ActivityLogScalarFieldEnum = (typeof ActivityLogScalarFieldEnum)[key
 
 export const PatientScalarFieldEnum = {
   id: 'id',
+  patientCode: 'patientCode',
   studentId: 'studentId',
+  patientType: 'patientType',
+  otherPatientType: 'otherPatientType',
   firstName: 'firstName',
   middleName: 'middleName',
   lastName: 'lastName',
@@ -203,6 +206,8 @@ export type ClinicRecordScalarFieldEnum = (typeof ClinicRecordScalarFieldEnum)[k
 export const VisitationLogScalarFieldEnum = {
   id: 'id',
   patientId: 'patientId',
+  patientType: 'patientType',
+  otherPatientType: 'otherPatientType',
   visitorName: 'visitorName',
   visitDate: 'visitDate',
   timeIn: 'timeIn',
@@ -214,6 +219,7 @@ export const VisitationLogScalarFieldEnum = {
   adviserInformed: 'adviserInformed',
   adviserName: 'adviserName',
   guardianInformed: 'guardianInformed',
+  guardianName: 'guardianName',
   finalEvaluation: 'finalEvaluation',
   timeOut: 'timeOut',
   nod: 'nod',
@@ -298,6 +304,7 @@ export const OCRResultScalarFieldEnum = {
   documentId: 'documentId',
   originalText: 'originalText',
   correctedText: 'correctedText',
+  structuredRecord: 'structuredRecord',
   confidence: 'confidence',
   status: 'status',
   processingMethod: 'processingMethod',
@@ -333,6 +340,14 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
 export const QueryMode = {
   default: 'default',
   insensitive: 'insensitive'
@@ -347,4 +362,13 @@ export const NullsOrder = {
 } as const
 
 export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 

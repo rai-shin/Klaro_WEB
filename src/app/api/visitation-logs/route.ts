@@ -114,6 +114,30 @@ export async function POST(request: Request) {
       );
     }
 
+    // Guardian information
+    const guardianInformed = String(
+      body.guardianInformed ?? "No"
+    ).trim();
+
+    const guardianName =
+      guardianInformed === "Yes"
+        ? String(body.guardianName ?? "").trim()
+        : "";
+
+    if (!["Yes", "No", "N/A"].includes(guardianInformed)) {
+      return NextResponse.json(
+        { message: "Invalid guardian informed selection." },
+        { status: 400 }
+      );
+    }
+
+    if (guardianInformed === "Yes" && !guardianName) {
+      return NextResponse.json(
+        { message: "Please enter the guardian's name." },
+        { status: 400 }
+      );
+    }
+
     // A visitation must belong to either a registered patient
     // or an unregistered visitor, but not both.
     if (
@@ -197,23 +221,39 @@ export async function POST(request: Request) {
 
     const result = await prisma.$transaction(
       async (tx) => {
-        // Only verify a patient when this is a registered patient record.
+        // Snapshot the patient's classification when the visit is created.
+        let visitPatientType: string = "Others";
+        let visitOtherPatientType:
+          | "VISITOR"
+          | "STAFF"
+          | "FACULTY"
+          | null = "VISITOR";
+
         if (patientId !== null) {
           const patient = await tx.patient.findUnique({
             where: { id: patientId },
-            select: { id: true },
+            select: {
+              id: true,
+              patientType: true,
+              otherPatientType: true,
+            },
           });
 
           if (!patient) {
             throw new InventoryError("PATIENT_NOT_FOUND");
           }
+
+          visitPatientType = patient.patientType;
+          visitOtherPatientType = patient.otherPatientType;
         }
 
-        // Create the visitation inside the transaction.
+        // Create the visitation with its own patient-type snapshot.
         // It will also roll back if inventory deduction fails.
         const visitationLog = await tx.visitationLog.create({
           data: {
             patientId,
+            patientType: visitPatientType,
+            otherPatientType: visitOtherPatientType,
             visitorName: patientId === null ? visitorName : null,
             visitDate: parsedDate,
             timeIn,
@@ -224,7 +264,8 @@ export async function POST(request: Request) {
             quantity: quantityInput || null,
             adviserInformed,
             adviserName: adviserName || null,
-            guardianInformed: body.guardianInformed || "No",
+            guardianInformed,
+            guardianName: guardianName || null,
             finalEvaluation: body.finalEvaluation || null,
             timeOut: body.timeOut || null,
             nod: body.nod || null,

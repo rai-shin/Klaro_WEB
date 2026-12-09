@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -28,6 +29,16 @@ enum ActivityType {
   EXPORT
   PATIENT
   FOLDER
+}
+
+// ==========================================
+// OTHER PATIENT TYPES
+// ==========================================
+
+enum OtherPatientType {
+  VISITOR
+  STAFF
+  FACULTY
 }
 
 // ==========================================
@@ -134,21 +145,24 @@ model ActivityLog {
 // ==========================================
 
 model Patient {
-  id            Int       @id @default(autoincrement())
-  studentId     String    @unique
-  firstName     String
-  middleName    String?
-  lastName      String
-  dateOfBirth   DateTime?
-  age           Int?
-  sex           String?
-  grade         String?
-  section       String?
-  contactNumber String?
-  address       String?
-  program       String?
-  isArchived    Boolean   @default(false)
-  archivedAt    DateTime?
+  id               Int               @id @default(autoincrement())
+  patientCode      String            @unique @default(dbgenerated())
+  studentId        String?           @unique
+  patientType      String            @default("Student")
+  otherPatientType OtherPatientType?
+  firstName        String
+  middleName       String?
+  lastName         String
+  dateOfBirth      DateTime?
+  age              Int?
+  sex              String?
+  grade            String?
+  section          String?
+  contactNumber    String?
+  address          String?
+  program          String?
+  isArchived       Boolean           @default(false)
+  archivedAt       DateTime?
 
   clinicRecords  ClinicRecord[]
   documents      Document[]
@@ -188,6 +202,8 @@ model ClinicRecord {
 model VisitationLog {
   id               Int      @id @default(autoincrement())
   patientId        Int?
+  patientType      String?
+  otherPatientType OtherPatientType?
   visitorName      String?
   visitDate        DateTime
   timeIn           String
@@ -199,6 +215,7 @@ model VisitationLog {
   adviserInformed  String   @default("No")
   adviserName      String?
   guardianInformed String   @default("No")
+  guardianName     String?
   finalEvaluation  String?
   timeOut          String?
   nod              String?
@@ -318,6 +335,7 @@ model OCRResult {
   documentId       Int       @unique
   originalText     String
   correctedText    String
+  structuredRecord Json?
   confidence       Float?
   status           String    @default("REVIEW")
   processingMethod String?
