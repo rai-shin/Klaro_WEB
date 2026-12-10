@@ -106,7 +106,7 @@ const quickActions = [
   {
     title: "Report",
     description: "Review Reports",
-    href: "/report",
+    href: "/reports",
     style: "accent",
   },
   

@@ -219,33 +219,46 @@ export async function POST(request: Request) {
       }
     }
 
-    const result = await prisma.$transaction(
-      async (tx) => {
-        // Snapshot the patient's classification when the visit is created.
-        let visitPatientType: string = "Others";
-        let visitOtherPatientType:
-          | "VISITOR"
-          | "STAFF"
-          | "FACULTY"
-          | null = "VISITOR";
+   const result = await prisma.$transaction(
+  async (tx) => {
+    // Snapshot the patient's classification when the visit is created.
+    let visitPatientType: string = "Others";
+    let visitOtherPatientType:
+      | "VISITOR"
+      | "STAFF"
+      | "FACULTY"
+      | null = "VISITOR";
 
-        if (patientId !== null) {
-          const patient = await tx.patient.findUnique({
-            where: { id: patientId },
-            select: {
-              id: true,
-              patientType: true,
-              otherPatientType: true,
-            },
-          });
+    // Classify unregistered patients using the submitted field.
+    if (patientId === null) {
+      const otherTypeInput = String(
+        body.courseYearBlock ?? ""
+      ).trim().toUpperCase();
 
-          if (!patient) {
-            throw new InventoryError("PATIENT_NOT_FOUND");
-          }
+      if (otherTypeInput === "STAFF") {
+        visitOtherPatientType = "STAFF";
+      } else if (otherTypeInput === "FACULTY") {
+        visitOtherPatientType = "FACULTY";
+      }
+    }
 
-          visitPatientType = patient.patientType;
-          visitOtherPatientType = patient.otherPatientType;
-        }
+    if (patientId !== null) {
+      const patient = await tx.patient.findUnique({
+        where: { id: patientId },
+        select: {
+          id: true,
+          patientType: true,
+          otherPatientType: true,
+        },
+      });
+
+      if (!patient) {
+        throw new InventoryError("PATIENT_NOT_FOUND");
+      }
+
+      visitPatientType = patient.patientType;
+      visitOtherPatientType = patient.otherPatientType;
+    }
 
         // Create the visitation with its own patient-type snapshot.
         // It will also roll back if inventory deduction fails.

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { FormEvent, useEffect, useState, useRef } from "react";
@@ -18,6 +17,7 @@ import {
   Archive,
   X,
   Users,
+  CheckCircle2,
 } from "lucide-react";
 
 import AppLayout from "@/components/AppLayout";
@@ -69,7 +69,20 @@ type PatientForm = {
   program: string;
 };
 
+type ImportFailure = {
+  recordNumber: number;
+  studentId: string;
+  message: string;
+};
+
+type ImportResult = {
+  imported: number;
+  failed: number;
+  failures: ImportFailure[];
+};
+
 const ITEMS_PER_PAGE = 5;
+const IMPORT_PREVIEW_ITEMS_PER_PAGE = 10;
 
 const PROGRAM_OPTIONS = [
   "BSIS",
@@ -148,6 +161,66 @@ function calculateAge(dateOfBirth: string): string {
   return age >= 0 ? String(age) : "";
 }
 
+// FORMAT YEAR LEVEL CONSISTENTLY
+function formatYearLevel(value: string | null | undefined): string {
+  const normalized = (value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+  const yearLevelMap: Record<string, string> = {
+    "1": "1st Year",
+    "1st": "1st Year",
+    "1st year": "1st Year",
+    "first year": "1st Year",
+
+    "2": "2nd Year",
+    "2nd": "2nd Year",
+    "2nd year": "2nd Year",
+    "second year": "2nd Year",
+
+    "3": "3rd Year",
+    "3rd": "3rd Year",
+    "3rd year": "3rd Year",
+    "third year": "3rd Year",
+
+    "4": "4th Year",
+    "4th": "4th Year",
+    "4th year": "4th Year",
+    "fourth year": "4th Year",
+  };
+
+  if (!normalized) return "";
+
+  return (
+    yearLevelMap[normalized] ??
+    normalized.replace(/(^|[\s'-])([a-z])/g, (_, separator, letter) =>
+      `${separator}${letter.toUpperCase()}`
+    )
+  );
+}
+
+// REDACT NAMES FOR EXPORTED FILES AND IMPORT PREVIEW
+function redactName(value: string | null | undefined): string {
+  return (value ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => {
+      if (part.length === 1) return part;
+
+      return part[0].toUpperCase() + "•".repeat(part.length - 1);
+    })
+    .join(" ");
+}
+
+// REDACT A NAME VALUE FROM THE IMPORT PREVIEW
+function redactPreviewName(value: unknown): string {
+  const name = String(value ?? "").trim();
+
+  return name ? redactName(name) : "—";
+}
+
 export default function PatientsPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [search, setSearch] = useState("");
@@ -174,6 +247,12 @@ export default function PatientsPage() {
     []
   );
   const [importError, setImportError] = useState("");
+  const [importPreviewPage, setImportPreviewPage] = useState(1);
+  const [isPreviewing, setIsPreviewing] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState(0);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const [isImportSuccessOpen, setIsImportSuccessOpen] = useState(false);
 
   // ADD PATIENT MODAL STATES
   const [isAddPatientOpen, setIsAddPatientOpen] = useState(false);
@@ -182,6 +261,14 @@ export default function PatientsPage() {
   const [addPatientError, setAddPatientError] = useState("");
   const [patientForm, setPatientForm] =
     useState<PatientForm>(INITIAL_PATIENT_FORM);
+
+  // ARCHIVE PATIENT MODAL STATES
+  const [patientToArchive, setPatientToArchive] =
+    useState<Patient | null>(null);
+  const [isArchiving, setIsArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState("");
+  const [isArchiveSuccessOpen, setIsArchiveSuccessOpen] =
+    useState(false);
 
   // FETCH PATIENTS
   async function fetchPatients() {
@@ -205,37 +292,62 @@ export default function PatientsPage() {
     }
   }
 
-  // ARCHIVE PATIENT
-  async function handleArchive(patient: Patient) {
-    const confirmed = window.confirm(
-      `Are you sure you want to archive ${patient.firstName} ${patient.lastName}?`
-    );
+  // OPEN ARCHIVE CONFIRMATION MODAL
+  function handleArchive(patient: Patient) {
+    setPatientToArchive(patient);
+    setArchiveError("");
+  }
 
-    if (!confirmed) return;
+  // CLOSE ARCHIVE CONFIRMATION MODAL
+  function closeArchiveModal() {
+    if (isArchiving) return;
+
+    setPatientToArchive(null);
+    setArchiveError("");
+  }
+
+  // CONFIRM ARCHIVE
+  async function confirmArchive() {
+    if (!patientToArchive || isArchiving) return;
+
+    setIsArchiving(true);
+    setArchiveError("");
 
     try {
-      const response = await fetch(`/api/patients/${patient.id}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ isArchived: true }),
-      });
+      const response = await fetch(
+        `/api/patients/${patientToArchive.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ isArchived: true }),
+        }
+      );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to archive patient.");
+        throw new Error(
+          data.message || "Failed to archive patient."
+        );
       }
 
+      setPatientToArchive(null);
+
       await fetchPatients();
+
+      setIsArchiveSuccessOpen(true);
     } catch (error) {
       console.error("Archive patient error:", error);
-      alert(
+
+      setArchiveError(
         error instanceof Error
           ? error.message
           : "Unable to archive patient."
       );
+    } finally {
+      setIsArchiving(false);
     }
   }
 
@@ -455,16 +567,17 @@ export default function PatientsPage() {
     try {
       const exportData = filteredPatients.map((patient) => ({
         "Patient ID": patient.patientCode,
-        "Student ID": patient.studentId,
-        "Full Name": [
-          patient.firstName,
-          patient.middleName,
-          patient.lastName,
-        ]
-          .filter(Boolean)
-          .join(" "),
+        "Full Name": redactName(
+          [
+            patient.firstName,
+            patient.middleName,
+            patient.lastName,
+          ]
+            .filter(Boolean)
+            .join(" ")
+        ),
         Program: patient.program || "",
-        "Year Level": patient.grade || "",
+        "Year Level": formatYearLevel(patient.grade),
         Section: patient.section || "",
         Gender: patient.sex || "",
       }));
@@ -499,16 +612,17 @@ export default function PatientsPage() {
 
       const tableData = filteredPatients.map((patient) => [
         patient.patientCode,
-        patient.studentId,
-        [
-          patient.firstName,
-          patient.middleName,
-          patient.lastName,
-        ]
-          .filter(Boolean)
-          .join(" "),
+        redactName(
+          [
+            patient.firstName,
+            patient.middleName,
+            patient.lastName,
+          ]
+            .filter(Boolean)
+            .join(" ")
+        ),
         patient.program || "—",
-        patient.grade || "—",
+        formatYearLevel(patient.grade) || "—",
         patient.section || "—",
         patient.sex || "—",
       ]);
@@ -517,7 +631,6 @@ export default function PatientsPage() {
         startY: 28,
         head: [[
           "Patient ID",
-          "Student ID",
           "Full Name",
           "Program",
           "Year Level",
@@ -563,21 +676,52 @@ export default function PatientsPage() {
     filteredPatients.length === 0 ? 0 : startIndex + 1;
   const showingEnd = Math.min(endIndex, filteredPatients.length);
 
-  // IMPORT PREVIEW
-  async function handlePreviewImport() {
-    console.log("Preview Import clicked");
+  // IMPORT PREVIEW PAGINATION
+  const importPreviewTotalPages = Math.ceil(
+    importPreview.length / IMPORT_PREVIEW_ITEMS_PER_PAGE
+  );
 
-    if (!importFile) {
-      setImportError("Please select an Excel file.");
-      return;
-    }
+  const validImportPreviewPage = Math.min(
+    importPreviewPage,
+    Math.max(importPreviewTotalPages, 1)
+  );
+
+  const importPreviewStartIndex =
+    (validImportPreviewPage - 1) * IMPORT_PREVIEW_ITEMS_PER_PAGE;
+
+  const paginatedImportPreview = importPreview.slice(
+    importPreviewStartIndex,
+    importPreviewStartIndex + IMPORT_PREVIEW_ITEMS_PER_PAGE
+  );
+
+  function goToPreviousImportPreviewPage() {
+    setImportPreviewPage((page) => Math.max(page - 1, 1));
+  }
+
+  function goToNextImportPreviewPage() {
+    setImportPreviewPage((page) =>
+      Math.min(page + 1, importPreviewTotalPages)
+    );
+  }
+
+
+  // AUTOMATIC IMPORT PREVIEW WHEN AN EXCEL FILE IS SELECTED
+  async function handlePreviewImport(file: File) {
+    if (isImporting || isPreviewing) return;
+
+    setIsPreviewing(true);
 
     try {
       setImportError("");
       setImportPreview([]);
+      setImportPreviewPage(1);
+      setImportResult(null);
+      setImportProgress(0);
 
-      const fileBuffer = await importFile.arrayBuffer();
+      const fileBuffer = await file.arrayBuffer();
       const workbook = XLSX.read(fileBuffer, { type: "array" });
+
+      // READ FIRST WORKSHEET ONLY
       const firstSheetName = workbook.SheetNames[0];
 
       if (!firstSheetName) {
@@ -603,26 +747,40 @@ export default function PatientsPage() {
       const normalize = (value: unknown) =>
         clean(value).toUpperCase().replace(/\s+/g, " ");
 
+      // FIND HEADER ROW USING ONLY SN AND STUDENT ID NUMBER
       const headerIndex = rows.findIndex((row) => {
         const cells = row.map(normalize);
 
         return (
           cells.includes("SN") &&
-          cells.includes("STUDENT ID NUMBER") &&
-          cells.includes("LAST NAME") &&
-          cells.includes("FIRST NAME") &&
-          cells.includes("MIDDLE NAME")
+          cells.includes("STUDENT ID NUMBER")
         );
       });
 
       if (headerIndex === -1) {
         setImportError(
-          "Could not find the required student columns in the worksheet."
+          'Could not find the required "SN" and "STUDENT ID NUMBER" columns in the worksheet.'
         );
         return;
       }
 
+      // IDENTIFY COLUMN POSITIONS FROM THE DETECTED HEADER ROW
+      const headerCells = rows[headerIndex].map(normalize);
+
+      const getColumnIndex = (header: string) =>
+        headerCells.indexOf(header);
+
+      const columnIndexes = {
+        sn: getColumnIndex("SN"),
+        studentId: getColumnIndex("STUDENT ID NUMBER"),
+        lastName: getColumnIndex("LAST NAME"),
+        firstName: getColumnIndex("FIRST NAME"),
+        middleName: getColumnIndex("MIDDLE NAME"),
+        gender: getColumnIndex("GENDER"),
+      };
+
       let currentProgram = "";
+      let currentGrade = "";
       let currentSection = "";
       let skipSpecialSection = false;
       let headerFound = false;
@@ -632,12 +790,10 @@ export default function PatientsPage() {
       for (let index = 0; index < rows.length; index++) {
         const row = rows[index].map(clean);
 
-        const columnA = row[0] ?? "";
-        const columnB = row[1] ?? "";
-        const columnC = row[2] ?? "";
-        const columnD = row[3] ?? "";
-        const columnE = row[4] ?? "";
+        const getCell = (columnIndex: number) =>
+          columnIndex >= 0 ? row[columnIndex] ?? "" : "";
 
+        const columnA = row[0] ?? "";
         const rowText = normalize(row.join(" "));
 
         if (!rowText) continue;
@@ -647,24 +803,34 @@ export default function PatientsPage() {
           continue;
         }
 
+        // SKIP SPECIAL SECTIONS
         if (/TRANSFERRED|SHIFTED|NO SHOW|INACTIVE/.test(rowText)) {
           skipSpecialSection = true;
           continue;
         }
 
+        // DETECT PROGRAM, YEAR LEVEL, AND BLOCK
+        // Example: BSIS 4-1 = BSIS, 4th Year, Bloc 1
+        // Example: BSIS 1-4 = BSIS, 1st Year, Bloc 4
         const sectionMatch = rowText.match(
-          /\b(BS[A-Z]+|BSA|BSBA|BSTM|BSE|BSHM|BSIT|BSCS)\s+(\d+\s*-\s*\d+)\b/
+          /\b(BS[A-Z]+|BSA|BSBA|BSTM|BSE|BSHM|BSIT|BSCS)\s+([1-4])\s*-\s*([1-4])\b/
         );
 
         if (sectionMatch) {
+          const yearNumber = Number(sectionMatch[2]);
+          const blockNumber = sectionMatch[3];
+
           currentProgram = sectionMatch[1];
-          currentSection = sectionMatch[2].replace(/\s+/g, "");
+          currentGrade = formatYearLevel(String(yearNumber));
+          currentSection = `Bloc ${blockNumber}`;
+
           skipSpecialSection = false;
           continue;
         }
 
         if (!headerFound) continue;
 
+        // SKIP NOTES AND HEADING ROWS
         if (
           /^NOTE:?/.test(normalize(columnA)) ||
           rowText.startsWith("LIST OF ENROLLEES") ||
@@ -674,20 +840,50 @@ export default function PatientsPage() {
           continue;
         }
 
+        // READ VALUES USING THEIR DETECTED COLUMN POSITIONS
+        const studentId = getCell(columnIndexes.studentId);
+        const lastName = getCell(columnIndexes.lastName);
+        const firstName = getCell(columnIndexes.firstName);
+        const middleName = getCell(columnIndexes.middleName);
+        const genderValue = getCell(columnIndexes.gender);
+
+        // KEEP EXISTING STUDENT DATA VALIDATION
         const hasStudentData =
-          columnB !== "" &&
-          columnC !== "" &&
-          columnD !== "";
+          studentId !== "" &&
+          lastName !== "" &&
+          firstName !== "";
 
         if (!hasStudentData || skipSpecialSection) continue;
-        if (!currentProgram || !currentSection) continue;
+
+        if (!currentProgram || !currentGrade || !currentSection) {
+          continue;
+        }
+
+        // NORMALIZE GENDER
+        const normalizedGender = normalize(genderValue);
+
+        let gender = genderValue;
+
+        if (["M", "MALE"].includes(normalizedGender)) {
+          gender = "Male";
+        } else if (["F", "FEMALE"].includes(normalizedGender)) {
+          gender = "Female";
+        } else if (
+          ["PREFER NOT TO SAY", "PREFER NOT TO DISCLOSE"].includes(
+            normalizedGender
+          )
+        ) {
+          gender = "Prefer not to say";
+        }
 
         activeStudents.push({
-          studentId: columnB,
-          lastName: columnC,
-          firstName: columnD,
-          middleName: columnE,
+          studentId,
+          lastName,
+          firstName,
+          middleName,
+          sex: gender,
           program: currentProgram,
+          grade: currentGrade,
           section: currentSection,
         });
       }
@@ -700,21 +896,148 @@ export default function PatientsPage() {
       }
 
       setImportPreview(activeStudents);
+      setImportPreviewPage(1);
 
       console.log("Active students parsed:", activeStudents);
       console.log("Number of active students:", activeStudents.length);
     } catch (error) {
       console.error("Excel preview error:", error);
+
       setImportError(
         "Unable to read this Excel file. Please check the file."
       );
+    } finally {
+      setIsPreviewing(false);
+    }
+  }
+
+
+  // IMPORT PREVIEWED STUDENTS INTO PATIENT RECORDS
+  async function handleImportRecords() {
+    if (
+      importPreview.length === 0 ||
+      isImporting ||
+      isPreviewing
+    ) {
+      return;
+    }
+
+    setIsImporting(true);
+    setImportProgress(0);
+    setImportResult(null);
+    setImportError("");
+
+    let imported = 0;
+    const failures: ImportFailure[] = [];
+
+    try {
+      for (let index = 0; index < importPreview.length; index++) {
+        const student = importPreview[index];
+        const studentId = String(student.studentId ?? "").trim();
+
+        const payload = {
+          patientType: "Student",
+          studentId: studentId || null,
+          firstName: String(student.firstName ?? "").trim(),
+          middleName: String(student.middleName ?? "").trim(),
+          lastName: String(student.lastName ?? "").trim(),
+          sex: String(student.sex ?? "").trim() || null,
+          program: String(student.program ?? "").trim() || null,
+          grade: formatYearLevel(String(student.grade ?? "")) || null,
+          section: String(student.section ?? "").trim() || null,
+        };
+
+        try {
+          const response = await fetch("/api/patients", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+          });
+
+          const data = await response.json().catch(() => ({}));
+
+          if (!response.ok) {
+            failures.push({
+              recordNumber: index + 1,
+              studentId: studentId || "No Student ID",
+              message:
+                data.message ||
+                `Failed to create patient (HTTP ${response.status}).`,
+            });
+          } else {
+            imported++;
+          }
+        } catch (error) {
+          failures.push({
+            recordNumber: index + 1,
+            studentId: studentId || "No Student ID",
+            message:
+              error instanceof Error
+                ? error.message
+                : "Unable to connect to the server.",
+          });
+        }
+
+        setImportProgress(index + 1);
+      }
+
+      const result: ImportResult = {
+        imported,
+        failed: failures.length,
+        failures,
+      };
+
+      setImportResult(result);
+
+      if (imported > 0) {
+        setSearch("");
+        setColumnFilters(INITIAL_FILTERS);
+        setCurrentPage(1);
+        setIsPatientIdSortActive(false);
+
+        await fetchPatients();
+      }
+
+      // CLOSE IMPORT MODAL AFTER IMPORT COMPLETES
+      setIsImportOpen(false);
+      setImportFile(null);
+      setImportPreview([]);
+      setImportPreviewPage(1);
+      setImportError("");
+      setImportProgress(0);
+
+      // OPEN THE SEPARATE IMPORT RESULT MODAL
+      setIsImportSuccessOpen(true);
+    } catch (error) {
+      console.error("Patient import error:", error);
+
+      setImportError(
+        "An unexpected error occurred while importing patient records."
+      );
+    } finally {
+      setIsImporting(false);
     }
   }
 
   // CLOSE IMPORT MODAL
   function closeImportModal() {
+    if (isImporting || isPreviewing) return;
+
     setIsImportOpen(false);
     setImportFile(null);
+    setImportPreview([]);
+    setImportPreviewPage(1);
+    setImportError("");
+    setImportResult(null);
+    setImportProgress(0);
+  }
+
+  // CLOSE IMPORT RESULT MODAL
+  function closeImportResultModal() {
+    setIsImportSuccessOpen(false);
+    setImportResult(null);
   }
 
   // ADD PATIENT FORM INPUT CHANGE
@@ -1039,7 +1362,11 @@ export default function PatientsPage() {
                       >
                         PATIENT ID
                         <span aria-hidden="true" className="text-xs">
-                          {isPatientIdSortActive ? (patientIdSort === "asc" ? "↑" : "↓") : "↕"}
+                          {isPatientIdSortActive
+                            ? patientIdSort === "asc"
+                              ? "↑"
+                              : "↓"
+                            : "↕"}
                         </span>
                       </button>
                     </th>
@@ -1126,7 +1453,7 @@ export default function PatientsPage() {
 
                         {/* YEAR LEVEL */}
                         <td className="whitespace-nowrap px-4 py-3.5 text-center text-sm text-[#334155]">
-                          {capitalizeWords(patient.grade) || "—"}
+                          {formatYearLevel(patient.grade) || "—"}
                         </td>
 
                         {/* SECTION */}
@@ -1146,7 +1473,7 @@ export default function PatientsPage() {
                               type="button"
                               onClick={(event) => {
                                 event.stopPropagation();
-                                void handleArchive(patient);
+                                handleArchive(patient);
                               }}
                               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E8C4C0] bg-[#FDF3F2] px-3.5 text-xs font-bold text-[#9F2A1F] transition hover:bg-[#FCE7E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B42318]"
                             >
@@ -1334,7 +1661,7 @@ export default function PatientsPage() {
           {/* IMPORT MASTER LIST MODAL */}
           {isImportOpen && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/50 p-4 backdrop-blur-[2px]"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/50 p-3 backdrop-blur-[2px] sm:p-5"
               onClick={(event) => {
                 if (event.target === event.currentTarget) {
                   closeImportModal();
@@ -1345,9 +1672,10 @@ export default function PatientsPage() {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="import-modal-title"
-                className="w-full max-w-lg rounded-xl border border-[#E3EBF5] bg-white p-5 shadow-2xl sm:p-6"
+                className="flex max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-xl border border-[#E3EBF5] bg-white shadow-2xl"
               >
-                <div className="mb-5 flex items-center justify-between">
+                {/* MODAL HEADER */}
+                <div className="flex shrink-0 items-center justify-between border-b border-[#EDF1F6] px-5 py-4 sm:px-6">
                   <div>
                     <h2
                       id="import-modal-title"
@@ -1357,83 +1685,350 @@ export default function PatientsPage() {
                     </h2>
 
                     <p className="mt-1 text-xs text-[#64748B]">
-                      Select an Excel file to preview student records.
+                      Select an Excel file to automatically preview student records.
                     </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={closeImportModal}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+                    disabled={isImporting || isPreviewing}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#0F172A] disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label="Close import window"
                   >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
 
-                <p className="mb-4 text-sm leading-relaxed text-[#475569]">
-                  Select an Excel file (.xlsx) containing your student records.
-                </p>
+                {/* MODAL CONTENT */}
+                <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+                  <div className="mb-5">
+                    <label
+                      htmlFor="master-list-file"
+                      className="mb-2 block text-sm font-semibold text-[#334155]"
+                    >
+                      Excel File
+                    </label>
 
-                <input
-                  type="file"
-                  accept=".xlsx"
-                  onChange={(event) => {
-                    setImportFile(event.target.files?.[0] || null);
-                    setImportError("");
-                    setImportPreview([]);
-                  }}
-                  className="block w-full rounded-lg border border-[#CBD5E1] bg-white p-3 text-sm text-[#334155] file:mr-3 file:rounded-md file:border-0 file:bg-[#E8F0F9] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#1E4FD8] hover:file:bg-[#DCE9FA] focus:outline-none focus:ring-[3px] focus:ring-[#BBD3EC]"
-                />
+                    <input
+                      id="master-list-file"
+                      type="file"
+                      accept=".xlsx"
+                      disabled={isImporting || isPreviewing}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] || null;
 
-                {importFile && (
-                  <p className="mt-3 text-sm text-[#475569]">
-                    Selected file:{" "}
-                    <span className="font-semibold text-[#0F172A]">
-                      {importFile.name}
-                    </span>
-                  </p>
-                )}
+                        setImportFile(file);
+                        setImportError("");
+                        setImportPreview([]);
+                        setImportPreviewPage(1);
+                        setImportResult(null);
+                        setImportProgress(0);
 
-                {importError && (
-                  <div
-                    role="alert"
-                    className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-sm text-[#B42318]"
-                  >
-                    {importError}
+                        if (file) {
+                          void handlePreviewImport(file);
+                        }
+                      }}
+                      className="block w-full rounded-lg border border-[#CBD5E1] bg-white p-3 text-sm text-[#334155] file:mr-3 file:rounded-md file:border-0 file:bg-[#E8F0F9] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#1E4FD8] hover:file:bg-[#DCE9FA] focus:outline-none focus:ring-[3px] focus:ring-[#BBD3EC] disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+
+                    {importFile && (
+                      <p className="mt-2 text-sm text-[#475569]">
+                        Selected file:{" "}
+                        <span className="font-semibold text-[#0F172A]">
+                          {importFile.name}
+                        </span>
+                      </p>
+                    )}
                   </div>
-                )}
 
-                {importPreview.length > 0 && (
-                  <div className="mt-4 rounded-lg border border-[#B9E4D9] bg-[#E4F5F1] p-3">
-                    <p className="text-sm font-semibold text-[#0B4F4A]">
-                      Preview ready
-                    </p>
+                  {/* PREVIEW LOADING */}
+                  {isPreviewing && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="mb-4 flex items-center gap-3 rounded-lg border border-[#DCE9FA] bg-[#F2F7FC] px-4 py-4"
+                    >
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#DCE9FA] border-t-[#1E4FD8]" />
+                      <p className="text-sm font-medium text-[#0F2F8F]">
+                        Reading Excel file and preparing preview...
+                      </p>
+                    </div>
+                  )}
 
-                    <p className="mt-1 text-sm text-[#27665E]">
-                      {importPreview.length} active student records found in
-                      the worksheet.
-                    </p>
-                  </div>
-                )}
+                  {/* ERROR */}
+                  {importError && (
+                    <div
+                      role="alert"
+                      className="mb-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-sm text-[#B42318]"
+                    >
+                      {importError}
+                    </div>
+                  )}
 
-                <div className="mt-6 flex flex-col-reverse justify-end gap-2 sm:flex-row">
+                  {/* PREVIEW TABLE */}
+                  {importPreview.length > 0 ? (
+                    <div className="space-y-4">
+                      {/* PREVIEW SUMMARY */}
+                      <div className="flex flex-col gap-2 rounded-lg border border-[#B9E4D9] bg-[#E4F5F1] p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="text-sm font-semibold text-[#0B4F4A]">
+                            Preview ready
+                          </p>
+
+                          <p className="mt-1 text-sm text-[#27665E]">
+                            {importPreview.length} active student records found
+                            in the first worksheet.
+                          </p>
+                        </div>
+
+                        <span className="w-fit rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-[#0B4F4A]">
+                          {importPreview.length} records
+                        </span>
+                      </div>
+
+                      {/* PRIVACY NOTICE */}
+                      <div className="rounded-lg border border-[#DCE9FA] bg-[#F2F7FC] px-4 py-3">
+                        <p className="text-xs leading-relaxed text-[#475569]">
+                          <span className="font-semibold text-[#0F2F8F]">
+                            Privacy notice:
+                          </span>{" "}
+                          Student names are automatically redacted in this
+                          preview. The original names remain unchanged in the
+                          parsed import data.
+                        </p>
+                      </div>
+
+                      {/* TABLE TITLE AND PAGE INFO */}
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <h3 className="text-sm font-bold text-[#0F172A]">
+                          Student Records
+                        </h3>
+
+                        <p className="text-xs text-[#64748B]">
+                          Showing {importPreviewStartIndex + 1}–
+                          {Math.min(
+                            importPreviewStartIndex +
+                              IMPORT_PREVIEW_ITEMS_PER_PAGE,
+                            importPreview.length
+                          )}{" "}
+                          of {importPreview.length} records
+                        </p>
+                      </div>
+
+                      {/* SCROLLABLE TABLE */}
+                      <div className="max-h-[420px] overflow-auto rounded-lg border border-[#E3EBF5]">
+                        <table className="w-full min-w-[1150px] border-collapse text-sm">
+                          <thead className="sticky top-0 z-10 bg-[#F7F9FC]">
+                            <tr>
+                              <th className="whitespace-nowrap border-b border-[#E3EBF5] px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-[#475569]">
+                                No.
+                              </th>
+                              <th className="whitespace-nowrap border-b border-[#E3EBF5] px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#475569]">
+                                Student ID
+                              </th>
+                              <th className="whitespace-nowrap border-b border-[#E3EBF5] px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#475569]">
+                                Last Name
+                              </th>
+                              <th className="whitespace-nowrap border-b border-[#E3EBF5] px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#475569]">
+                                First Name
+                              </th>
+                              <th className="whitespace-nowrap border-b border-[#E3EBF5] px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#475569]">
+                                Middle Name
+                              </th>
+                              <th className="whitespace-nowrap border-b border-[#E3EBF5] px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-[#475569]">
+                                Gender
+                              </th>
+                              <th className="whitespace-nowrap border-b border-[#E3EBF5] px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-[#475569]">
+                                Program
+                              </th>
+                              <th className="whitespace-nowrap border-b border-[#E3EBF5] px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-[#475569]">
+                                Year Level
+                              </th>
+                              <th className="whitespace-nowrap border-b border-[#E3EBF5] px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-[#475569]">
+                                Section
+                              </th>
+                            </tr>
+                          </thead>
+
+                          <tbody className="divide-y divide-[#EDF1F6]">
+                            {paginatedImportPreview.map(
+                              (student, index) => {
+                                const recordNumber =
+                                  importPreviewStartIndex + index + 1;
+
+                                return (
+                                  <tr
+                                    key={`${String(student.studentId)}-${recordNumber}`}
+                                    className="transition-colors hover:bg-[#F8FAFC]"
+                                  >
+                                    <td className="whitespace-nowrap px-4 py-3 text-center text-sm text-[#64748B]">
+                                      {recordNumber}
+                                    </td>
+
+                                    <td className="whitespace-nowrap px-4 py-3 text-left text-sm font-medium text-[#334155]">
+                                      {String(student.studentId ?? "—")}
+                                    </td>
+
+                                    <td className="whitespace-nowrap px-4 py-3 text-left text-sm text-[#334155]">
+                                      {redactPreviewName(student.lastName)}
+                                    </td>
+
+                                    <td className="whitespace-nowrap px-4 py-3 text-left text-sm text-[#334155]">
+                                      {redactPreviewName(student.firstName)}
+                                    </td>
+
+                                    <td className="whitespace-nowrap px-4 py-3 text-left text-sm text-[#334155]">
+                                      {redactPreviewName(student.middleName)}
+                                    </td>
+
+                                    <td className="whitespace-nowrap px-4 py-3 text-center text-sm text-[#334155]">
+                                      {String(student.sex ?? "—")}
+                                    </td>
+
+                                    <td className="whitespace-nowrap px-4 py-3 text-center text-sm font-medium text-[#334155]">
+                                      {String(student.program ?? "—")}
+                                    </td>
+
+                                    <td className="whitespace-nowrap px-4 py-3 text-center text-sm text-[#334155]">
+                                      {formatYearLevel(String(student.grade ?? "")) || "—"}
+                                    </td>
+
+                                    <td className="whitespace-nowrap px-4 py-3 text-center text-sm text-[#334155]">
+                                      {String(student.section ?? "—")}
+                                    </td>
+                                  </tr>
+                                );
+                              }
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* PREVIEW PAGINATION */}
+                      {importPreviewTotalPages > 1 && (
+                        <div className="flex flex-col gap-3 border-t border-[#EDF1F6] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                          <p className="text-sm text-[#475569]">
+                            Page{" "}
+                            <span className="font-bold text-[#0F2F8F]">
+                              {validImportPreviewPage}
+                            </span>{" "}
+                            of{" "}
+                            <span className="font-semibold text-[#0F172A]">
+                              {importPreviewTotalPages}
+                            </span>
+                          </p>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={goToPreviousImportPreviewPage}
+                              disabled={validImportPreviewPage === 1 || isImporting}
+                              className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#D3DBE6] bg-white px-3 text-sm font-semibold text-[#334155] transition hover:bg-[#F2F7FC] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                              Previous
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={goToNextImportPreviewPage}
+                              disabled={
+                                validImportPreviewPage ===
+                                  importPreviewTotalPages || isImporting
+                              }
+                              className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#D3DBE6] bg-white px-3 text-sm font-semibold text-[#334155] transition hover:bg-[#F2F7FC] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              Next
+                              <ChevronRight className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* IMPORT PROGRESS */}
+                      {isImporting && (
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          className="rounded-lg border border-[#DCE9FA] bg-[#F2F7FC] px-4 py-3"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <p className="text-sm font-semibold text-[#0F2F8F]">
+                              Importing patient records...
+                            </p>
+
+                            <p className="text-sm font-semibold text-[#1E4FD8]">
+                              {importProgress} / {importPreview.length}
+                            </p>
+                          </div>
+
+                          <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#DCE9FA]">
+                            <div
+                              className="h-full rounded-full bg-[#1E4FD8] transition-all"
+                              style={{
+                                width: `${
+                                  (importProgress / importPreview.length) * 100
+                                }%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    !importError &&
+                    !isPreviewing && (
+                      <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#FAFBFD] px-5 py-12 text-center">
+                        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#E8F0F9] text-[#1E4FD8]">
+                          <FileSpreadsheet className="h-6 w-6" />
+                        </div>
+
+                        <p className="text-sm font-semibold text-[#334155]">
+                          No preview available yet
+                        </p>
+
+                        <p className="mt-1 text-sm text-[#64748B]">
+                          Select an Excel file to automatically preview its
+                          student records.
+                        </p>
+                      </div>
+                    )
+                  )}
+                </div>
+
+                {/* MODAL FOOTER */}
+                <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[#EDF1F6] bg-white px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
                   <button
                     type="button"
                     onClick={closeImportModal}
-                    className="h-10 rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#334155] transition hover:bg-[#F7F9FC]"
+                    disabled={isImporting || isPreviewing}
+                    className="h-10 rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#334155] transition hover:bg-[#F7F9FC] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Cancel
                   </button>
 
                   <button
                     type="button"
-                    onClick={handlePreviewImport}
-                    disabled={!importFile}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-4 text-sm font-semibold text-white transition hover:bg-[#1741B8] disabled:cursor-not-allowed disabled:opacity-50"
+                    onClick={handleImportRecords}
+                    disabled={
+                      importPreview.length === 0 ||
+                      isImporting ||
+                      isPreviewing
+                    }
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#1E4FD8] px-5 text-sm font-semibold text-white transition hover:bg-[#1741B8] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <Upload className="h-4 w-4" />
-                    Preview Import
+                    {isImporting ? (
+                      <>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                        Importing...
+                      </>
+                    ) : (
+                      <>
+                        <Users className="h-4 w-4" />
+                        Import Records
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -1687,7 +2282,7 @@ export default function PatientsPage() {
                               name="grade"
                               value={patientForm.grade}
                               onChange={handlePatientFormChange}
-                              placeholder="e.g. First Year"
+                              placeholder="e.g. 1st Year"
                               className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#334155] outline-none transition focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#BBD3EC]"
                             />
                           </div>
@@ -1783,6 +2378,248 @@ export default function PatientsPage() {
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          )}
+
+          {/* ARCHIVE CONFIRMATION MODAL */}
+          {patientToArchive && (
+            <div
+              className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F172A]/50 p-4 backdrop-blur-[2px]"
+              onClick={(event) => {
+                if (event.target === event.currentTarget) {
+                  closeArchiveModal();
+                }
+              }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="archive-modal-title"
+                className="w-full max-w-md overflow-hidden rounded-xl border border-[#E3EBF5] bg-white shadow-2xl"
+              >
+                {/* MODAL CONTENT */}
+                <div className="px-6 pb-5 pt-7 text-center">
+                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#FDF3F2]">
+                    <Archive className="h-7 w-7 text-[#B42318]" />
+                  </div>
+
+                  <h2
+                    id="archive-modal-title"
+                    className="text-xl font-bold text-[#0F2F8F]"
+                  >
+                    Archive Patient?
+                  </h2>
+
+                  <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
+                    Are you sure you want to archive this patient record?
+                  </p>
+
+                  <p className="mt-2 text-sm font-semibold text-[#334155]">
+                    {patientToArchive.firstName}{" "}
+                    {patientToArchive.middleName
+                      ? `${patientToArchive.middleName} `
+                      : ""}
+                    {patientToArchive.lastName}
+                  </p>
+
+                  <p className="mt-3 text-xs leading-relaxed text-[#64748B]">
+                    This patient will be removed from the active patient
+                    list. The archived record will remain in the system.
+                  </p>
+                </div>
+
+                {/* ERROR */}
+                {archiveError && (
+                  <div
+                    role="alert"
+                    className="mx-6 mb-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B42318]"
+                  >
+                    {archiveError}
+                  </div>
+                )}
+
+                {/* MODAL BUTTONS */}
+                <div className="flex flex-col-reverse gap-2 border-t border-[#EDF1F6] bg-[#FAFBFD] px-6 py-4 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={closeArchiveModal}
+                    disabled={isArchiving}
+                    className="h-10 rounded-lg border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#334155] transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={confirmArchive}
+                    disabled={isArchiving}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#B42318] px-5 text-sm font-semibold text-white transition hover:bg-[#912018] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Archive className="h-4 w-4" />
+                    {isArchiving ? "Archiving..." : "Confirm Archive"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ARCHIVE SUCCESS MODAL */}
+          {isArchiveSuccessOpen && (
+            <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#0F172A]/50 p-4 backdrop-blur-[2px]">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="archive-success-title"
+                className="w-full max-w-md overflow-hidden rounded-xl border border-[#E3EBF5] bg-white shadow-2xl"
+              >
+                <div className="px-6 pb-6 pt-8 text-center">
+                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#E4F5F1]">
+                    <CheckCircle2 className="h-9 w-9 text-[#0B8F6A]" />
+                  </div>
+
+                  <h2
+                    id="archive-success-title"
+                    className="text-xl font-bold text-[#0F2F8F]"
+                  >
+                    Patient Archived!
+                  </h2>
+
+                  <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
+                    The patient record has been successfully archived.
+                  </p>
+                </div>
+
+                <div className="border-t border-[#EDF1F6] bg-[#FAFBFD] px-6 py-4">
+                  <button
+                    type="button"
+                    onClick={() => setIsArchiveSuccessOpen(false)}
+                    className="h-10 w-full rounded-lg bg-[#1E4FD8] px-5 text-sm font-semibold text-white transition hover:bg-[#1741B8]"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* IMPORT RESULT MODAL */}
+          {isImportSuccessOpen && importResult && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F172A]/50 p-4 backdrop-blur-[2px]">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="import-result-title"
+                className="w-full max-w-md overflow-hidden rounded-xl border border-[#E3EBF5] bg-white shadow-2xl"
+              >
+                <div className="px-6 pb-5 pt-8 text-center">
+                  <div
+                    className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${
+                      importResult.failed === 0
+                        ? "bg-[#E4F5F1]"
+                        : importResult.imported === 0
+                          ? "bg-[#FDF3F2]"
+                          : "bg-[#FFF7E6]"
+                    }`}
+                  >
+                    {importResult.failed === 0 ? (
+                      <CheckCircle2 className="h-9 w-9 text-[#0B8F6A]" />
+                    ) : (
+                      <X
+                        className={`h-9 w-9 ${
+                          importResult.imported === 0
+                            ? "text-[#B42318]"
+                            : "text-[#B7791F]"
+                        }`}
+                      />
+                    )}
+                  </div>
+
+                  <h2
+                    id="import-result-title"
+                    className="text-xl font-bold text-[#0F2F8F]"
+                  >
+                    {importResult.failed === 0
+                      ? "Import Successful!"
+                      : importResult.imported === 0
+                        ? "Import Failed"
+                        : "Import Completed with Errors"}
+                  </h2>
+
+                  <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
+                    {importResult.failed === 0
+                      ? "All student records have been successfully imported."
+                      : importResult.imported === 0
+                        ? "No student records could be imported. Please review the errors below."
+                        : "Some student records were imported, but others could not be saved."}
+                  </p>
+                </div>
+
+                {/* IMPORT SUMMARY */}
+                <div className="grid grid-cols-2 gap-3 px-6 pb-5">
+                  <div className="rounded-lg border border-[#B9E4D9] bg-[#E4F5F1] px-4 py-3 text-center">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#27665E]">
+                      Imported
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-[#0B4F4A]">
+                      {importResult.imported}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-center">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#B42318]">
+                      Failed
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-[#B42318]">
+                      {importResult.failed}
+                    </p>
+                  </div>
+                </div>
+
+                {/* FAILED RECORD DETAILS */}
+                {importResult.failed > 0 && (
+                  <div className="mx-6 mb-5 rounded-lg border border-[#FECACA] bg-white p-3">
+                    <p className="mb-2 text-sm font-bold text-[#B42318]">
+                      Records that could not be imported
+                    </p>
+
+                    <div className="max-h-48 space-y-2 overflow-y-auto">
+                      {importResult.failures.slice(0, 10).map((failure) => (
+                        <div
+                          key={`${failure.recordNumber}-${failure.studentId}`}
+                          className="border-b border-[#EDF1F6] pb-2 last:border-0 last:pb-0"
+                        >
+                          <p className="text-xs font-semibold text-[#334155]">
+                            Record {failure.recordNumber} · Student ID:{" "}
+                            {failure.studentId}
+                          </p>
+
+                          <p className="mt-0.5 text-xs text-[#B42318]">
+                            {failure.message}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {importResult.failures.length > 10 && (
+                      <p className="mt-2 text-xs text-[#64748B]">
+                        And {importResult.failures.length - 10} more failed
+                        records.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* RESULT MODAL BUTTON */}
+                <div className="border-t border-[#EDF1F6] bg-[#FAFBFD] px-6 py-4">
+                  <button
+                    type="button"
+                    onClick={closeImportResultModal}
+                    className="h-10 w-full rounded-lg bg-[#1E4FD8] px-5 text-sm font-semibold text-white transition hover:bg-[#1741B8]"
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
             </div>
           )}

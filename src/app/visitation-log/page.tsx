@@ -417,6 +417,20 @@ function getConfidenceLabel(confidence?: OcrFieldConfidence) {
   return `${confidence.status.replaceAll("_", " ")} · ${confidence.confidence.toFixed(1)}%`;
 }
 
+// REDACT NAMES FOR EXPORTED FILES
+function redactName(value: string | null | undefined): string {
+  return (value ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => {
+      if (part.length === 1) return part;
+
+      return part[0].toUpperCase() + "•".repeat(part.length - 1);
+    })
+    .join(" ");
+}
+
 function VisitationLogContent() {
   const searchParams = useSearchParams();
   const patientIdFromUrl = searchParams.get("patientId");
@@ -718,9 +732,11 @@ function VisitationLogContent() {
     return filteredRecords.map((record) => [
       record.visitDate?.slice(0, 10) || "",
       record.timeIn || "",
-      getPatientName(record.patient) ||
-        record.visitorName ||
-        "Unknown visitor",
+      redactName(
+        getPatientName(record.patient) ||
+          record.visitorName ||
+          "Unknown visitor"
+      ),
       record.courseYearBlock || "",
       record.complaint || "",
       record.signature?.trim() || "",
@@ -916,185 +932,183 @@ function VisitationLogContent() {
     });
   }
 
+  function renderSortableHeader(
+    label: string,
+    key: VisitationFilterKey,
+    filterType?: "text" | "date" | "select",
+    options: string[] = []
+  ) {
+    const isOpen = activeFilter === key;
+    const isFiltered = Boolean(columnFilters[key]);
 
-function renderSortableHeader(
-  label: string,
-  key: VisitationFilterKey,
-  filterType?: "text" | "date" | "select",
-  options: string[] = []
-) {
-  const isOpen = activeFilter === key;
-  const isFiltered = Boolean(columnFilters[key]);
+    const isSortable = filterType === undefined;
+    const isSorted = isSortable && sortConfig?.key === key;
 
-  const isSortable = filterType === undefined;
-  const isSorted = isSortable && sortConfig?.key === key;
+    const dateParts = (columnFilters.visitDate || "|").split("|");
 
-  const dateParts = (columnFilters.visitDate || "|").split("|");
+    return (
+      <>
+        <th className={`relative h-16 overflow-hidden border px-2 py-2 text-xs ${tableBorder}`}>
+          <div className="flex min-w-0 items-center justify-center gap-1">
+            <span className="min-w-0 whitespace-normal break-words">
+              {label}
+            </span>
 
-  return (
-    <>
-      <th className={`relative h-16 overflow-hidden border px-2 py-2 text-xs ${tableBorder}`}>
-        <div className="flex min-w-0 items-center justify-center gap-1">
-          <span className="min-w-0 whitespace-normal break-words">
-            {label}
-          </span>
+            {isSortable && (
+              <button
+                type="button"
+                onClick={() => toggleSort(key)}
+                title={`Sort ${label}`}
+                aria-label={`Sort ${label}`}
+                className={`shrink-0 rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${
+                  isSorted
+                    ? "text-[#1E4FD8] dark:text-blue-400"
+                    : "text-[#64748B]"
+                }`}
+              >
+                {isSorted ? (
+                  sortConfig?.direction === "asc"
+                    ? <ArrowUp size={13} />
+                    : <ArrowDown size={13} />
+                ) : (
+                  <ArrowUpDown size={13} />
+                )}
+              </button>
+            )}
 
-          {isSortable && (
-            <button
-              type="button"
-              onClick={() => toggleSort(key)}
-              title={`Sort ${label}`}
-              aria-label={`Sort ${label}`}
-              className={`shrink-0 rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${
-                isSorted
-                  ? "text-[#1E4FD8] dark:text-blue-400"
-                  : "text-[#64748B]"
-              }`}
-            >
-              {isSorted ? (
-                sortConfig?.direction === "asc"
-                  ? <ArrowUp size={13} />
-                  : <ArrowDown size={13} />
-              ) : (
-                <ArrowUpDown size={13} />
-              )}
-            </button>
-          )}
+            {filterType && (
+              <button
+                type="button"
+                onClick={(event) => openColumnFilter(key, event)}
+                title={`Filter ${label}`}
+                aria-label={`Filter ${label}`}
+                className={`shrink-0 rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${
+                  isFiltered || isOpen
+                    ? "text-[#1E4FD8] dark:text-blue-400"
+                    : "text-[#64748B]"
+                }`}
+              >
+                <Filter size={13} />
+              </button>
+            )}
+          </div>
+        </th>
 
-          {filterType && (
-            <button
-              type="button"
-              onClick={(event) => openColumnFilter(key, event)}
-              title={`Filter ${label}`}
-              aria-label={`Filter ${label}`}
-              className={`shrink-0 rounded p-1 hover:bg-blue-100 dark:hover:bg-gray-700 ${
-                isFiltered || isOpen
-                  ? "text-[#1E4FD8] dark:text-blue-400"
-                  : "text-[#64748B]"
-              }`}
-            >
-              <Filter size={13} />
-            </button>
-          )}
-        </div>
-      </th>
+        {isOpen &&
+          filterType &&
+          filterPosition &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <>
+              <button
+                type="button"
+                aria-label="Close filter"
+                className="fixed inset-0 z-[9998] cursor-default"
+                onClick={() => {
+                  setActiveFilter(null);
+                  setFilterPosition(null);
+                }}
+              />
 
-      {isOpen &&
-        filterType &&
-        filterPosition &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <>
-            <button
-              type="button"
-              aria-label="Close filter"
-              className="fixed inset-0 z-[9998] cursor-default"
-              onClick={() => {
-                setActiveFilter(null);
-                setFilterPosition(null);
-              }}
-            />
+              <div
+                style={{
+                  position: "fixed",
+                  top: filterPosition.top,
+                  left: filterPosition.left,
+                }}
+                className="z-[9999] max-h-[calc(100vh-16px)] w-64 overflow-y-auto rounded-lg border border-[#CBD5E1] bg-white p-3 text-left normal-case shadow-xl dark:border-gray-700 dark:bg-gray-900"
+                onClick={(event) => event.stopPropagation()}
+              >
+                {filterType === "text" && (
+                  <input
+                    autoFocus
+                    type="text"
+                    value={columnFilters[key] || ""}
+                    onChange={(event) =>
+                      updateColumnFilter(key, event.target.value)
+                    }
+                    placeholder={`Type ${label.toLowerCase()}...`}
+                    className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal normal-case text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                  />
+                )}
 
-            <div
-              style={{
-                position: "fixed",
-                top: filterPosition.top,
-                left: filterPosition.left,
-              }}
-              className="z-[9999] max-h-[calc(100vh-16px)] w-64 overflow-y-auto rounded-lg border border-[#CBD5E1] bg-white p-3 text-left normal-case shadow-xl dark:border-gray-700 dark:bg-gray-900"
-              onClick={(event) => event.stopPropagation()}
-            >
-              {filterType === "text" && (
-                <input
-                  autoFocus
-                  type="text"
-                  value={columnFilters[key] || ""}
-                  onChange={(event) =>
-                    updateColumnFilter(key, event.target.value)
-                  }
-                  placeholder={`Type ${label.toLowerCase()}...`}
-                  className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal normal-case text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-                />
-              )}
+                {filterType === "select" && (
+                  <select
+                    autoFocus
+                    value={columnFilters[key] || ""}
+                    onChange={(event) => {
+                      updateColumnFilter(key, event.target.value);
+                      setActiveFilter(null);
+                      setFilterPosition(null);
+                    }}
+                    className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                  >
+                    <option value="">All</option>
 
-              {filterType === "select" && (
-                <select
-                  autoFocus
-                  value={columnFilters[key] || ""}
-                  onChange={(event) => {
-                    updateColumnFilter(key, event.target.value);
-                    setActiveFilter(null);
-                    setFilterPosition(null);
-                  }}
-                  className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-normal text-[#0F172A] outline-none focus:border-[#1E4FD8] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-                >
-                  <option value="">All</option>
+                    {options.map((option) => (
+                      <option key={option} value={option}>
+                        {option === OTHER_COURSE_YEAR_BLOCK_FILTER
+                          ? "Others"
+                          : option}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
-                  {options.map((option) => (
-                    <option key={option} value={option}>
-                      {option === OTHER_COURSE_YEAR_BLOCK_FILTER
-                        ? "Others"
-                        : option}
-                    </option>
-                  ))}
-                </select>
-              )}
+                {filterType === "date" && (
+                  <div className="space-y-2">
+                    <label className="block text-xs font-medium text-[#64748B]">
+                      From
+                      <input
+                        type="date"
+                        value={dateParts[0] || ""}
+                        onChange={(event) =>
+                          updateColumnFilter(
+                            key,
+                            `${event.target.value}|${dateParts[1] || ""}`
+                          )
+                        }
+                        className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                      />
+                    </label>
 
-              {filterType === "date" && (
-                <div className="space-y-2">
-                  <label className="block text-xs font-medium text-[#64748B]">
-                    From
-                    <input
-                      type="date"
-                      value={dateParts[0] || ""}
-                      onChange={(event) =>
-                        updateColumnFilter(
-                          key,
-                          `${event.target.value}|${dateParts[1] || ""}`
-                        )
-                      }
-                      className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-                    />
-                  </label>
+                    <label className="block text-xs font-medium text-[#64748B]">
+                      To
+                      <input
+                        type="date"
+                        value={dateParts[1] || ""}
+                        onChange={(event) =>
+                          updateColumnFilter(
+                            key,
+                            `${dateParts[0] || ""}|${event.target.value}`
+                          )
+                        }
+                        className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                      />
+                    </label>
+                  </div>
+                )}
 
-                  <label className="block text-xs font-medium text-[#64748B]">
-                    To
-                    <input
-                      type="date"
-                      value={dateParts[1] || ""}
-                      onChange={(event) =>
-                        updateColumnFilter(
-                          key,
-                          `${dateParts[0] || ""}|${event.target.value}`
-                        )
-                      }
-                      className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-                    />
-                  </label>
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateColumnFilter(key, "");
+                      setActiveFilter(null);
+                      setFilterPosition(null);
+                    }}
+                    className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#64748B] hover:bg-gray-100 dark:hover:bg-gray-800"
+                  >
+                    Clear
+                  </button>
                 </div>
-              )}
-
-              <div className="mt-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateColumnFilter(key, "");
-                    setActiveFilter(null);
-                    setFilterPosition(null);
-                  }}
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#64748B] hover:bg-gray-100 dark:hover:bg-gray-800"
-                >
-                  Clear
-                </button>
               </div>
-            </div>
-          </>,
-          document.body
-        )}
-    </>
-  );
-}
-
+            </>,
+            document.body
+          )}
+      </>
+    );
+  }
 
   const totalPages = Math.ceil(
     filteredRecords.length / RECORDS_PER_PAGE
@@ -1815,16 +1829,7 @@ function renderSortableHeader(
 
             {/* Table */}
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1600px] table-fixed border-collapse text-left text-xs">
-                {/* All 13 columns have exactly the same width. */}
-                <colgroup>
-                  {Array.from({ length: 13 }, (_, index) => (
-                    <col
-                      key={index}
-                      style={{ width: `${100 / 13}%` }}
-                    />
-                  ))}
-                </colgroup>
+              <table className="w-full min-w-[1600px] table-auto border-collapse text-left text-xs">
 
                 <thead>
                   <tr className="h-12 bg-[#E8F0F9] text-center font-semibold text-xs text-[#0F2F8F] dark:bg-blue-950/40 dark:text-gray-200">
@@ -1856,9 +1861,7 @@ function renderSortableHeader(
                       COURSE_YEAR_BLOCK_FILTER_OPTIONS
                     )}
 
-                    <th className={`h-16 border px-2 py-2 text-center text-xs ${tableBorder}`}>
-                      Complaint
-                    </th>
+                    {renderSortableHeader("Complaint", "complaint", "text")}
 
                     <th className={`h-16 overflow-hidden border px-2 py-2 text-xs ${tableBorder}`}>
                       Signature

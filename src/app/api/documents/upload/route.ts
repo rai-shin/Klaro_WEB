@@ -182,16 +182,6 @@ export async function POST(request: Request) {
       }
     }
 
-    // Require at least a patient or a folder.
-    if (patientId === null && folderId === null) {
-      return NextResponse.json(
-        {
-          message: "A patient or clinic folder is required.",
-        },
-        { status: 400 }
-      );
-    }
-
     // Validate extension and MIME type together.
     const extension = path.extname(file.name).toLowerCase();
     const expectedMimeType = ALLOWED_FILE_TYPES[extension];
@@ -221,12 +211,14 @@ export async function POST(request: Request) {
     // Generate unique filename.
     const uniqueName = `${safeName}-${crypto.randomUUID()}${extension}`;
 
-    // Preserve the existing patient storage path.
-    // Use a separate path for Clinic Folder uploads.
+    // Preserve existing patient and folder storage paths.
+    // Root-level clinic uploads use their own storage directory.
     const storagePath =
       folderId !== null
         ? `documents/folders/${folderId}/${uniqueName}`
-        : `documents/${patientId}/${uniqueName}`;
+        : patientId !== null
+          ? `documents/${patientId}/${uniqueName}`
+          : `documents/root/${uniqueName}`;
 
     // Convert file to ArrayBuffer.
     const arrayBuffer = await file.arrayBuffer();

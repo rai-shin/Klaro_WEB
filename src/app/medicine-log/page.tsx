@@ -1460,11 +1460,13 @@ export default function MedicineLogPage() {
                   className={inputClass}
                 >
                   <option value="">Select medicine</option>
-                  {MEDICINE_DICTIONARY.map((medicine) => (
-                    <option key={medicine} value={medicine}>
-                      {medicine}
-                    </option>
-                  ))}
+                  {[...MEDICINE_DICTIONARY]
+                    .sort((a, b) => a.localeCompare(b))
+                    .map((medicine) => (
+                      <option key={medicine} value={medicine}>
+                        {medicine}
+                      </option>
+                    ))}
                   <option value="Others">Others</option>
                 </select>
               </div>

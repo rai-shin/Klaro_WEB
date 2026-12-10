@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Klaro",
+  title: "Clinova",
   description: "School Clinic Document Management System",
 };
 

@@ -63,6 +63,12 @@ type MenuTarget =
   | { type: "document"; id: number }
   | null;
 
+type ArchiveTarget = {
+  type: "folder" | "document";
+  id: number;
+  name: string;
+} | null;
+
 type DocumentMenuPosition = {
   top: number;
   left: number;
@@ -118,7 +124,6 @@ export default function ClinicFolderPage() {
   const [uploading, setUploading] = useState(false);
 
   const [showAddMenu, setShowAddMenu] = useState(false);
-
   const [menuTarget, setMenuTarget] = useState<MenuTarget>(null);
 
   const documentMenuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -131,6 +136,10 @@ export default function ClinicFolderPage() {
   const [movingTarget, setMovingTarget] = useState<MenuTarget>(null);
 
   const [message, setMessage] = useState("");
+
+  // Custom archive confirmation modal
+  const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget>(null);
+  const [archiving, setArchiving] = useState(false);
 
   const fetchContents = useCallback(async (showPageLoading = false) => {
     setLoading(true);
@@ -343,17 +352,18 @@ export default function ClinicFolderPage() {
       return;
     }
 
-    if (currentFolderId === null) {
-      setMessage("Open a folder before uploading documents.");
-      return;
-    }
-
     setUploading(true);
 
     try {
       const formData = new FormData();
       formData.append("file", uploadFile);
-      formData.append("folderId", String(currentFolderId));
+
+      // Only include folderId when uploading inside a folder.
+      // When null, the document is uploaded to the root.
+      if (currentFolderId !== null) {
+        formData.append("folderId", String(currentFolderId));
+      }
+
       formData.append("documentType", documentType);
 
       const response = await fetch("/api/documents/upload", {
@@ -410,18 +420,50 @@ export default function ClinicFolderPage() {
     return data;
   }
 
-  async function archiveFolder(folder: ClinicFolder) {
-    if (!window.confirm(`Archive "${folder.name}"?`)) return;
+  // Open the custom archive confirmation modal.
+  function archiveFolder(folder: ClinicFolder) {
+    setArchiveTarget({
+      type: "folder",
+      id: folder.id,
+      name: folder.name,
+    });
+    setMenuTarget(null);
+  }
+
+  function archiveDocument(document: ClinicDocument) {
+    setArchiveTarget({
+      type: "document",
+      id: document.id,
+      name: document.fileName,
+    });
+    setMenuTarget(null);
+  }
+
+  // Execute the archive only after the user confirms.
+  async function confirmArchive() {
+    if (!archiveTarget || archiving) return;
+
+    setArchiving(true);
 
     try {
-      await updateFolder(folder.id, { isArchived: true });
-      setMenuTarget(null);
-      setMessage("Folder archived successfully.");
+      if (archiveTarget.type === "folder") {
+        await updateFolder(archiveTarget.id, { isArchived: true });
+        setMessage("Folder archived successfully.");
+      } else {
+        await updateDocument(archiveTarget.id, { isArchived: true });
+        setMessage("Document archived successfully.");
+      }
+
+      setArchiveTarget(null);
       await fetchContents();
     } catch (err) {
       setMessage(
-        err instanceof Error ? err.message : "Unable to archive folder."
+        err instanceof Error
+          ? err.message
+          : "Unable to archive item."
       );
+    } finally {
+      setArchiving(false);
     }
   }
 
@@ -434,21 +476,6 @@ export default function ClinicFolderPage() {
     } catch (err) {
       setMessage(
         err instanceof Error ? err.message : "Unable to restore folder."
-      );
-    }
-  }
-
-  async function archiveDocument(document: ClinicDocument) {
-    if (!window.confirm(`Archive "${document.fileName}"?`)) return;
-
-    try {
-      await updateDocument(document.id, { isArchived: true });
-      setMenuTarget(null);
-      setMessage("Document archived successfully.");
-      await fetchContents();
-    } catch (err) {
-      setMessage(
-        err instanceof Error ? err.message : "Unable to archive document."
       );
     }
   }
@@ -585,63 +612,47 @@ export default function ClinicFolderPage() {
                 />
               </div>
 
-              {/* Root: New Folder | Inside folder: Add dropdown */}
+              {/* Add dropdown — available at root and inside folders */}
               {!showArchived && (
                 <div className="relative shrink-0">
-                  {currentFolderId === null ? (
-                    <button
-                      onClick={openCreateFolder}
-                      className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/10 transition hover:bg-blue-700 sm:px-5"
-                    >
-                      <Plus size={18} />
-                      New Folder
-                    </button>
-                  ) : (
-                    <>
+                  <button
+                    onClick={() =>
+                      setShowAddMenu((current) => !current)
+                    }
+                    className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/10 transition hover:bg-blue-700 sm:px-5"
+                    aria-expanded={showAddMenu}
+                    aria-haspopup="true"
+                  >
+                    <Plus size={18} />
+                    Add
+                  </button>
+
+                  {showAddMenu && (
+                    <div className="absolute right-0 top-full z-40 mt-2 w-48 rounded-xl border border-gray-100 bg-white p-1.5 shadow-xl dark:border-gray-700 dark:bg-gray-800">
                       <button
-                        onClick={() =>
-                          setShowAddMenu((current) => !current)
-                        }
-                        className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/10 transition hover:bg-blue-700 sm:px-5"
-                        aria-expanded={showAddMenu}
-                        aria-haspopup="true"
+                        onClick={() => {
+                          setShowAddMenu(false);
+                          openCreateFolder();
+                        }}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
                       >
-                        <Plus size={18} />
-                        Add
+                        <Folder size={17} className="text-[#1E4FD8]" />
+                        New Folder
                       </button>
 
-                      {showAddMenu && (
-                        <div className="absolute right-0 top-full z-40 mt-2 w-48 rounded-xl border border-gray-100 bg-white p-1.5 shadow-xl dark:border-gray-700 dark:bg-gray-800">
-                          <button
-                            onClick={() => {
-                              setShowAddMenu(false);
-                              openCreateFolder();
-                            }}
-                            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
-                          >
-                            <Folder
-                              size={17}
-                              className="text-[#1E4FD8]"
-                            />
-                            New Folder
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              setShowAddMenu(false);
-                              setShowUploadModal(true);
-                            }}
-                            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
-                          >
-                            <Upload
-                              size={17}
-                              className="text-[#1E4FD8]"
-                            />
-                            New File
-                          </button>
-                        </div>
-                      )}
-                    </>
+                      <button
+                        onClick={() => {
+                          setShowAddMenu(false);
+                          setUploadFile(null);
+                          setDocumentType("General Document");
+                          setShowUploadModal(true);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
+                      >
+                        <Upload size={17} className="text-[#1E4FD8]" />
+                        New File
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
@@ -1066,6 +1077,69 @@ export default function ClinicFolderPage() {
         </div>
       </main>
 
+      {/* Archive confirmation modal */}
+      {archiveTarget && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="archive-modal-title"
+          >
+            <div className="flex items-start justify-between">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400">
+                <Archive size={23} />
+              </div>
+
+              <button
+                onClick={() => setArchiveTarget(null)}
+                disabled={archiving}
+                className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-white"
+                aria-label="Close confirmation"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <h3
+              id="archive-modal-title"
+              className="mt-4 text-lg font-bold text-gray-900 dark:text-white"
+            >
+              Archive {archiveTarget.type}?
+            </h3>
+
+            <p className="mt-2 break-words text-sm leading-6 text-gray-600 dark:text-gray-300">
+              Are you sure you want to archive{" "}
+              <span className="font-semibold text-gray-900 dark:text-white">
+                "{archiveTarget.name}"
+              </span>
+              ? You can restore it later from the archived items.
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => setArchiveTarget(null)}
+                disabled={archiving}
+                className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={confirmArchive}
+                disabled={archiving}
+                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {archiving && (
+                  <Loader2 size={16} className="animate-spin" />
+                )}
+                {archiving ? "Archiving..." : "Confirm Archive"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Create / rename folder modal */}
       {showFolderModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -1145,7 +1219,9 @@ export default function ClinicFolderPage() {
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Uploading into:{" "}
               <span className="font-semibold text-[#1E4FD8]">
-                {currentFolderName}
+                {currentFolderId === null
+                  ? "Clinic Folders (root)"
+                  : currentFolderName}
               </span>
             </p>
 
